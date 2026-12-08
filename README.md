@@ -11,9 +11,10 @@ Escopo confirmado: [docs/escopo.md](docs/escopo.md).
 - Conta/conexão autorizada: Leandro Pessoal (outlook).
 
 Publicação piloto para validação, ainda sem clientes reais. Não equivale a uma
-liberação completa para operação. A Vercel atribuiu o primeiro deployment ao
-ambiente production do projeto novo; as próximas publicações devem declarar
-explicitamente o target desejado. Não há Git conectado nem deploy automático.
+liberação completa para operação. O projeto da Vercel está conectado ao
+repositório [LeandroAntolini/MatchEstate](https://github.com/LeandroAntolini/MatchEstate).
+O envio inicial para `main` foi concluído; ainda falta confirmar se um novo push
+aciona o deploy automático.
 
 ## O que está implementado
 
@@ -123,8 +124,9 @@ SECURITY INVOKER e implementações privadas validam a identidade/permissão.
 
 A publicação usa o grafo real de imports, coletado por scripts/deployment-manifest.mjs.
 Não envia .env, docs, testes, dumps nem SQL legados. O build remoto usa Node 22 e npm.
-Ainda é necessário recuperar o acesso ao GitHub, comparar a cópia local com o repo
-e conectar controle de versão antes de automatizar publicações.
+O repositório GitHub foi criado a partir deste checkout. `.env.local`, dependências,
+builds, logs e capturas locais permanecem ignorados. O primeiro envio está na branch
+`main`; a confirmação de um deploy automático da Vercel segue pendente.
 
 ## Verificações
 
