@@ -126,7 +126,7 @@ export function Sidebar() {
       <aside 
         className={cn(
           "fixed left-0 top-0 h-screen bg-primary text-white transition-all duration-300 z-[200] flex flex-col",
-          isSidebarOpen ? "w-[240px] translate-x-0" : "w-[64px] lg:translate-x-0 -translate-x-full"
+          isSidebarOpen ? "w-[240px] translate-x-0" : "w-[64px] lg:translate-x-0 -translate-x-full pointer-events-none lg:pointer-events-auto"
         )}
       >
         <div className="p-4 flex items-center justify-between">
