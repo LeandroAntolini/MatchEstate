@@ -1,0 +1,8 @@
+-- Habilita que qualquer pessoa (mesmo não autenticada) possa inserir novos leads (clientes)
+-- Isso é necessário para que os formulários das Landing Pages públicas funcionem perfeitamente.
+
+CREATE POLICY "Allow public insert clients" ON public.clients
+FOR INSERT WITH CHECK (true);
+
+-- Nota: Os privilégios de SELECT, UPDATE e DELETE continuam protegidos 
+-- e restritos apenas aos corretores donos dos registros.

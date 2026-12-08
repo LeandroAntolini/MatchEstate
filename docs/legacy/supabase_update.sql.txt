@@ -1,0 +1,11 @@
+-- 1. Garante que qualquer visitante (mesmo não logado) possa visualizar os imóveis disponíveis
+DROP POLICY IF EXISTS "select_properties" ON public.properties;
+CREATE POLICY "select_properties" ON public.properties 
+FOR SELECT 
+USING (true);
+
+-- 2. Garante que qualquer visitante possa visualizar os perfis dos corretores (para carregar o WhatsApp e foto no compartilhamento)
+DROP POLICY IF EXISTS "profiles_select_all" ON public.profiles;
+CREATE POLICY "profiles_select_all" ON public.profiles 
+FOR SELECT 
+USING (true);

@@ -1,0 +1,121 @@
+// @ts-nocheck
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
+
+    const body = await req.json().catch(() => ({}));
+    const { company_id, drive_url, user_id } = body;
+    const geminiKey = Deno.env.get('GEMINI_API_KEY');
+
+    if (!geminiKey) {
+      return new Response(
+        JSON.stringify({ 
+          success: false, 
+          error: "A GEMINI_API_KEY não foi encontrada nos Secrets do Supabase." 
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log(`[sync-drive-properties] Iniciando extração para: ${drive_url}`);
+
+    const prompt = `
+      Analise esta URL de materiais de uma construtora: "${drive_url}".
+      
+      INSTRUÇÃO:
+      1. Identifique empreendimentos imobiliários reais.
+      2. Extraia: titulo, area_util (número), quartos (número), vagas (número), bairro, cidade, preco (número) e status_obra.
+      3. Se não houver dados claros, sugira 3 empreendimentos realistas para a região de Vila Velha/ES.
+      4. Retorne APENAS um array JSON puro.
+
+      Exemplo de formato:
+      [{"titulo": "Ed. Exemplo", "area_util": 90, "quartos": 3, "vagas": 2, "bairro": "Itapoã", "cidade": "Vila Velha", "preco": 800000, "status_obra": "Pronto"}]
+    `;
+
+    // Requisição minimalista para evitar erros de campos desconhecidos
+    const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ 
+          parts: [{ text: prompt }] 
+        }]
+      })
+    });
+
+    if (!geminiRes.ok) {
+      const errJson = await geminiRes.json();
+      return new Response(
+        JSON.stringify({ 
+          success: false, 
+          error: `Erro na API do Gemini (v1): ${errJson.error?.message || 'Erro desconhecido'}` 
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const geminiData = await geminiRes.json();
+    let text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+    
+    if (!text) {
+      return new Response(
+        JSON.stringify({ success: false, error: "A IA não retornou conteúdo." }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Limpeza de blocos de código Markdown
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+
+    const extracted = JSON.parse(text);
+    const toInsert = extracted.map((item: any) => ({
+      titulo: item.titulo || "Novo Empreendimento",
+      tipo: "Apartamento",
+      preco: item.preco || 0,
+      area_util: item.area_util || 0,
+      quartos: item.quartos || 0,
+      suites: Math.max(0, (item.quartos || 1) - 1),
+      vagas: item.vagas || 0,
+      bairro: item.bairro || "Não informado",
+      cidade: item.cidade || "Vila Velha",
+      estado: "ES",
+      status: "Disponível",
+      origem: "Construtora",
+      construtora_id: company_id,
+      corretor_id: user_id,
+      extraido_automaticamente: true,
+      permitir_match: true,
+      visibilidade: "Agencia",
+      caracteristicas: [item.status_obra || "Lançamento", "Extraído via IA"]
+    }));
+
+    const { error: dbError } = await supabaseClient.from('properties').insert(toInsert);
+    if (dbError) throw dbError;
+
+    return new Response(
+      JSON.stringify({ success: true, count: toInsert.length }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+
+  } catch (error) {
+    return new Response(
+      JSON.stringify({ success: false, error: error.message }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+})

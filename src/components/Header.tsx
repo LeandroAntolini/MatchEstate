@@ -1,0 +1,345 @@
+"use client";
+
+import React, { useState, useRef, useEffect } from 'react';
+import { 
+  Search, 
+  Bell, 
+  User, 
+  ChevronRight, 
+  LogOut, 
+  Lock, 
+  Building, 
+  Building2, 
+  Users, 
+  Loader2,
+  X,
+  ArrowRight
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '../store';
+import { useAuth } from './AuthProvider';
+import { cn, formatCurrency } from '../lib/utils';
+import { supabase } from '../integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
+import { matchesConstructionSearch, type ConstructionMaterial } from '../lib/construction-materials';
+
+type GlobalConstructionSearchResult = { id: string; nome: string; materiais: ConstructionMaterial[] };
+
+function normalizeSearch(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
+}
+
+export function Header() {
+  const { notifications, user, toggleSidebar, globalViewMode, setGlobalViewMode } = useAppStore();
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const unreadCount = notifications.filter(n => !n.lida).length;
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isFocused, setIsFocused] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Close search on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsFocused(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Fetch all entities to search through with caching
+  const searchEnabled = normalizeSearch(searchQuery).length >= 2;
+  const { data: allClients = [], isLoading: isLoadingClients, isError: clientsError } = useQuery({
+    queryKey: ['global_search_clients', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('clients')
+        .select('id, nome, email, telefone, visibilidade, corretor_id');
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: searchEnabled && Boolean(user?.id)
+  });
+
+  const { data: allProperties = [], isLoading: isLoadingProperties, isError: propertiesError } = useQuery({
+    queryKey: ['global_search_properties', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('properties')
+        .select('id, titulo, preco, bairro, cidade, visibilidade, corretor_id');
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: searchEnabled && Boolean(user?.id)
+  });
+
+  const { data: allConstructionCompanies = [], isLoading: isLoadingCompanies, isError: companiesError } = useQuery({
+    queryKey: ['global_search_construction_companies', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('construction_companies')
+        .select('id, nome, materiais')
+        .order('nome');
+      if (error) throw error;
+      return (data || []) as GlobalConstructionSearchResult[];
+    },
+    enabled: searchEnabled && Boolean(user?.id)
+  });
+
+  // Client-side filtering of data for responsiveness
+  const filteredClients = React.useMemo(() => {
+    if (!searchEnabled) return [];
+    return allClients.filter(client => {
+      const query = normalizeSearch(searchQuery);
+      return (
+        normalizeSearch(client.nome).includes(query) ||
+        (client.email && normalizeSearch(client.email).includes(query)) ||
+        (client.telefone && client.telefone.includes(query))
+      );
+    });
+  }, [allClients, searchEnabled, searchQuery]);
+
+  const filteredProperties = React.useMemo(() => {
+    if (!searchEnabled) return [];
+    return allProperties.filter(prop => {
+      const query = normalizeSearch(searchQuery);
+      return (
+        normalizeSearch(prop.titulo).includes(query) ||
+        (prop.bairro && normalizeSearch(prop.bairro).includes(query)) ||
+        (prop.cidade && normalizeSearch(prop.cidade).includes(query))
+      );
+    });
+  }, [allProperties, searchEnabled, searchQuery]);
+
+  const filteredCompanies = React.useMemo(() => {
+    if (!searchEnabled) return [];
+    return allConstructionCompanies.filter(company => matchesConstructionSearch(company, searchQuery));
+  }, [allConstructionCompanies, searchEnabled, searchQuery]);
+
+  const hasResults = filteredClients.length > 0 || filteredProperties.length > 0 || filteredCompanies.length > 0;
+  const isSearching = isLoadingClients || isLoadingProperties || isLoadingCompanies;
+  const hasSearchError = clientsError || propertiesError || companiesError;
+
+  const handleSelectResult = (path: string) => {
+    navigate(path);
+    setSearchQuery('');
+    setIsFocused(false);
+  };
+
+  return (
+    <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-[150] gap-4 sm:gap-6">
+      
+      {/* Botão Mobile de Abrir Sidebar - Totalmente isolado para evitar qualquer sobreposição de outros elementos */}
+      <div className="lg:hidden shrink-0 z-[250] flex items-center justify-center">
+        <button 
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleSidebar();
+          }}
+          className="flex items-center justify-center w-12 h-12 rounded-xl text-gray-700 bg-gray-50 hover:bg-gray-100 active:bg-gray-200 border border-gray-100 cursor-pointer shadow-sm active:scale-95 transition-all"
+          style={{ pointerEvents: 'auto' }}
+          aria-label="Abrir Menu"
+        >
+          <ChevronRight size={24} className="pointer-events-none" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-4 flex-1 max-w-2xl">
+        {/* Global Search Container */}
+        <div ref={containerRef} className="relative group flex-1 max-w-md z-[160]">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-secondary transition-colors" size={18} />
+            <input 
+              type="text" 
+              placeholder="Busca global (mín. 2 caracteres)..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setIsFocused(true);
+              }}
+              onFocus={() => setIsFocused(true)}
+              className="w-full pl-10 pr-10 py-2 bg-gray-50 border border-transparent rounded-xl focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition-all text-sm font-medium"
+            />
+            {searchQuery && (
+              <button 
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          {/* Search Dropdown Overlay */}
+          {isFocused && searchEnabled && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-gray-100 shadow-2xl max-h-96 overflow-y-auto p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              {isSearching ? (
+                <div className="flex items-center justify-center py-6 text-gray-500 gap-2 text-sm font-medium">
+                  <Loader2 className="animate-spin text-secondary" size={18} />
+                  <span>Buscando no CRM...</span>
+                </div>
+              ) : hasSearchError ? (
+                <div className="py-6 text-center text-rose-600 text-sm" role="status">
+                  Não foi possível concluir a busca. Tente novamente.
+                </div>
+              ) : !hasResults ? (
+                <div className="py-6 text-center text-gray-400 text-sm italic">
+                  Nenhum resultado encontrado para "{searchQuery}"
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-50">
+                  {/* Category: Clients */}
+                  {filteredClients.length > 0 && (
+                    <div className="py-2.5 space-y-1.5">
+                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2 flex items-center gap-1.5">
+                        <Users size={12} /> Clientes ({filteredClients.length})
+                      </h4>
+                      {filteredClients.map(client => (
+                        <button
+                          key={client.id}
+                          onClick={() => handleSelectResult(`/clientes/${client.id}`)}
+                          className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 text-left transition-colors group/item"
+                        >
+                          <div className="min-w-0 flex-1 pr-2">
+                            <p className="text-sm font-bold text-gray-900 truncate group-hover/item:text-secondary transition-colors">{client.nome}</p>
+                            <p className="text-xs text-gray-400 truncate">{client.email || client.telefone || 'Sem contato cadastrado'}</p>
+                          </div>
+                          <ArrowRight size={14} className="text-gray-300 group-hover/item:text-secondary group-hover/item:translate-x-0.5 transition-all shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Category: Properties */}
+                  {filteredProperties.length > 0 && (
+                    <div className="py-2.5 space-y-1.5">
+                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2 flex items-center gap-1.5">
+                        <Building2 size={12} /> Imóveis ({filteredProperties.length})
+                      </h4>
+                      {filteredProperties.map(prop => (
+                        <button
+                          key={prop.id}
+                          onClick={() => handleSelectResult(`/imoveis/${prop.id}`)}
+                          className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 text-left transition-colors group/item"
+                        >
+                          <div className="min-w-0 flex-1 pr-2">
+                            <p className="text-sm font-bold text-gray-900 truncate group-hover/item:text-secondary transition-colors">{prop.titulo}</p>
+                            <p className="text-xs text-gray-400 truncate">{prop.bairro}, {prop.cidade} • <span className="font-semibold text-emerald-600">{formatCurrency(prop.preco)}</span></p>
+                          </div>
+                          <ArrowRight size={14} className="text-gray-300 group-hover/item:text-secondary group-hover/item:translate-x-0.5 transition-all shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Category: Construction companies and materials */}
+                  {filteredCompanies.length > 0 && (
+                    <div className="py-2.5 space-y-1.5">
+                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2 flex items-center gap-1.5">
+                        <Building size={12} /> Construtoras e materiais ({filteredCompanies.length})
+                      </h4>
+                      {filteredCompanies.map(company => {
+                        const query = normalizeSearch(searchQuery);
+                        const material = company.materiais.find(item => normalizeSearch(item.titulo).includes(query));
+                        return (
+                          <button
+                            key={company.id}
+                            onClick={() => handleSelectResult('/construtoras')}
+                            className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 text-left transition-colors group/item"
+                          >
+                            <div className="min-w-0 flex-1 pr-2">
+                              <p className="text-sm font-bold text-gray-900 truncate group-hover/item:text-secondary transition-colors">{company.nome}</p>
+                              <p className="text-xs text-gray-400 truncate">{material ? `Material: ${material.titulo}` : 'Construtora'}</p>
+                            </div>
+                            <ArrowRight size={14} className="text-gray-300 group-hover/item:text-secondary group-hover/item:translate-x-0.5 transition-all shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Global View Toggle */}
+        <div className="hidden md:flex bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
+          <button 
+            onClick={() => setGlobalViewMode('meu')}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
+              globalViewMode === 'meu' 
+                ? "bg-white text-primary shadow-sm" 
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Lock size={14} />
+            Meus
+          </button>
+          <button 
+            onClick={() => setGlobalViewMode('agencia')}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
+              globalViewMode === 'agencia' 
+                ? "bg-white text-secondary shadow-sm" 
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Building size={14} />
+            Agência
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 shrink-0">
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-accent/10 text-accent rounded-full">
+          <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
+          <span className="text-xs font-medium">Disponível</span>
+        </div>
+
+        <button 
+          onClick={() => navigate('/notificacoes')}
+          className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
+        >
+          <Bell size={20} />
+          {unreadCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-match-alert text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-white">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+
+        <div className="h-8 w-px bg-gray-200 mx-1" />
+
+        <div className="flex items-center gap-2">
+          <button className="flex items-center gap-2 p-1 hover:bg-gray-100 rounded-lg transition-colors group text-left">
+            <img 
+              src={user?.foto || 'https://i.pravatar.cc/150?u=default'} 
+              alt={user?.nome} 
+              className="w-8 h-8 rounded-full border border-gray-200"
+            />
+            <div className="hidden sm:block">
+              <p className="text-xs font-semibold text-gray-900 leading-none truncate max-w-[100px]">{user?.nome || 'Usuário'}</p>
+              <p className="text-[10px] text-gray-500 mt-1 leading-none">Minha Conta</p>
+            </div>
+          </button>
+          
+          <button 
+            onClick={signOut}
+            className="p-2 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+            title="Sair"
+          >
+            <LogOut size={18} />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

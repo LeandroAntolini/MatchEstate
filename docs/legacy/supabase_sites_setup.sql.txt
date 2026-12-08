@@ -1,0 +1,24 @@
+-- Tabela para sites personalizados
+CREATE TABLE public.personal_sites (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  corretor_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  slug TEXT UNIQUE NOT NULL,
+  titulo TEXT NOT NULL,
+  descricao TEXT,
+  featured_properties UUID[] DEFAULT '{}',
+  all_properties UUID[] DEFAULT '{}',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Permissões
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.personal_sites TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.personal_sites TO authenticated;
+GRANT SELECT ON TABLE public.personal_sites TO anon;
+
+-- RLS
+ALTER TABLE public.personal_sites ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "sites_select_public" ON public.personal_sites FOR SELECT USING (true);
+CREATE POLICY "sites_insert_owner" ON public.personal_sites FOR INSERT TO authenticated WITH CHECK (auth.uid() = corretor_id);
+CREATE POLICY "sites_update_owner" ON public.personal_sites FOR UPDATE TO authenticated USING (auth.uid() = corretor_id);
+CREATE POLICY "sites_delete_owner" ON public.personal_sites FOR DELETE TO authenticated USING (auth.uid() = corretor_id);
