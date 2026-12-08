@@ -5,10 +5,12 @@ import { McpAccessError } from './auth.js';
 import type { McpIdentity } from './auth.js';
 import type { McpConfig } from './config.js';
 import type { BrokerConnection } from './connection.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface McpDependencies {
   verifyIdentity: (headers: IncomingMessage['headers']) => Promise<McpIdentity>;
   resolveConnection: (identity: McpIdentity) => Promise<BrokerConnection>;
+  database?: Pick<SupabaseClient, 'from'>;
 }
 
 export function createMcpHandler(config: McpConfig, dependencies: McpDependencies) {
@@ -33,7 +35,7 @@ export function createMcpHandler(config: McpConfig, dependencies: McpDependencie
         response.writeHead(405).end();
         return;
       }
-      const server = createIdentityServer(identity, dependencies.resolveConnection);
+      const server = createIdentityServer(identity, dependencies.resolveConnection, dependencies.database);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       response.on('close', () => { void server.close(); });
       await server.connect(transport);

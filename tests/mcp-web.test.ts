@@ -34,7 +34,7 @@ test('public MCP exposes discovery, authenticates the official client and blocks
     },
     resolveConnection: async () => {
       if (revoked) throw new McpAccessError(403, 'connection_required');
-      return { brokerId: 'one', name: 'Corretor 1', role: 'Autônomo', portfolios: ['pessoal'], permissions: ['crm:read'] };
+      return { brokerId: 'one', name: 'Corretor 1', role: 'Autônomo', agencyId: null, portfolios: ['pessoal'], permissions: ['crm:read'] };
     },
   });
   const unauthorized = await handler(new Request(resource, { method: 'POST' }));

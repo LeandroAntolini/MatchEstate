@@ -15,4 +15,5 @@ const database = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPAB
 Deno.serve(createWebMcpHandler(config, {
   verifyIdentity: createIdentityVerifier(config),
   resolveConnection: createConnectionResolver(database),
+  database,
 }, '/mcp'));

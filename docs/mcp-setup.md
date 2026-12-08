@@ -1,8 +1,25 @@
-# MCP do MatchEstate · etapa 1 em construção
+# MCP do MatchEstate · implementação e homologação
+
+## Estado atual
+
+O endpoint Vercel `/api/mcp` continua para ChatGPT e clientes compatíveis. A Edge
+Function Supabase `mcp` no projeto separado de homologação está na versão 5 e
+publica `minha_conexao`, `buscar_clientes`, `consultar_cliente`, `buscar_imoveis`
+e `recomendar_imoveis`. As ferramentas de leitura aplicam carteira, agência e
+compartilhamento explícito; omitem telefone, e-mail, CPF, endereço exato e caminhos
+internos de imagens. Gemini confirmou a identidade; a busca nova executou consultas
+no banco e obteve lista vazia para o corretor fictício, mas a interface do Gemini
+ficou em “Conectando” e não exibiu a resposta final. A chamada ponta a ponta segue
+pendente.
+
+O Google Agenda tem migração e Edge Function preparadas, além do controle de
+sincronização em retornos/visitas. Ainda faltam Client ID/secret do Google,
+configuração dos secrets e publicação no Supabase de homologação; consulte
+`google-calendar-setup.md`. Não conectar produção.
 
 ## Já implementado
 
-Endpoint Node na Vercel em `/api/mcp` com SDK oficial MCP 1.32.2 e transporte HTTP stateless. Uma ferramenta de leitura, `minha_conexao`, informa identidade, papel e carteiras. Cada requisição valida assinatura, emissor, audience, expiração, aplicativo autorizado e escopo. Cada chamada relê vínculo e papel.
+Endpoint Node na Vercel em `/api/mcp` com SDK oficial MCP 1.32.2 e transporte HTTP stateless. Cada requisição valida assinatura, emissor, audience, expiração, aplicativo autorizado e escopo. Cada chamada relê vínculo e papel.
 
 O endpoint Node valida o token e consulta a função Supabase `mcp-account`. Ela revalida o token e procura vínculo/perfil com as credenciais internas do ambiente Edge. A Vercel usa apenas configuração pública nesta etapa. As próximas ferramentas de clientes e imóveis devem usar autorização e RLS por corretor. Não reutilizar o cliente administrativo para consultar livremente a carteira.
 

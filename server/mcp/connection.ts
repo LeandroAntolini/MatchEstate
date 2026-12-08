@@ -6,6 +6,7 @@ export interface BrokerConnection {
   brokerId: string;
   name: string;
   role: 'Autônomo' | 'Dono' | 'Colaborador' | 'Parceiro';
+  agencyId: string | null;
   portfolios: string[];
   permissions: ['crm:read'];
 }
@@ -25,7 +26,7 @@ export function createConnectionResolver(database: SupabaseClient) {
     }
     const [{ data: profile, error: profileError }, { data: membership, error: memberError }] = await Promise.all([
       database.from('profiles').select('id,full_name').eq('id', grant.broker_id).maybeSingle(),
-      database.from('agency_members').select('role').eq('user_id', grant.broker_id).maybeSingle(),
+      database.from('agency_members').select('role,agency_id').eq('user_id', grant.broker_id).maybeSingle(),
     ]);
     if (profileError || memberError) throw new Error('Broker lookup failed');
     if (!profile) throw new McpAccessError(403, 'connection_required');
@@ -34,7 +35,7 @@ export function createConnectionResolver(database: SupabaseClient) {
       throw new McpAccessError(403, 'connection_required');
     }
     return {
-      brokerId: profile.id, name: profile.full_name, role,
+      brokerId: profile.id, name: profile.full_name, role, agencyId: membership?.agency_id ?? null,
       portfolios: role === 'Parceiro' ? ['compartilhada'] : membership ? ['pessoal', 'agencia'] : ['pessoal'],
       permissions: ['crm:read'],
     };

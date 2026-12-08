@@ -6,6 +6,7 @@ import { supabase } from '../integrations/supabase/client';
 import { readSupabaseConfig } from '../integrations/supabase/config';
 import { finishMcpLogin, getMcpAuthClient, mcpAuthConfig } from '../lib/mcp-auth';
 import toast from 'react-hot-toast';
+import { disconnectGoogleCalendar, googleCalendarStatus, startGoogleCalendarConnection } from '../lib/google-calendar';
 
 const targets = [
   { key: 'internal', label: 'Verificação no MatchEstate', clientId: mcpAuthConfig.clientId },
@@ -24,6 +25,8 @@ export default function Integracoes() {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [accessResult, setAccessResult] = useState('');
+  const [calendarBusy, setCalendarBusy] = useState(false);
+  const calendar = useQuery({ queryKey: ['google_calendar_status', user?.id], enabled: !!user, queryFn: googleCalendarStatus, retry: false });
   const [target, setTarget] = useState(() => sessionStorage.getItem('matchestate-mcp-target') ??
     (mcpAuthConfig.geminiClientId ? 'gemini' : 'internal'));
   const selectedTarget = targets.find(item => item.key === target);
@@ -50,6 +53,26 @@ export default function Integracoes() {
     }).catch(() => { if (active) setProblem('O login expirou ou foi cancelado. Volte às integrações para tentar novamente.'); });
     return () => { active = false; };
   }, [isCallback, configured]);
+  useEffect(() => {
+    const result = new URLSearchParams(location.search).get('googleCalendar');
+    if (!result) return;
+    if (result === 'connected') { toast.success('Agenda do Google conectada.'); void queryClient.invalidateQueries({ queryKey: ['google_calendar_status'] }); }
+    else if (result === 'cancelled') toast('Conexão com o Google Agenda cancelada.');
+    else toast.error('Não foi possível conectar a Agenda do Google. Confira as credenciais OAuth.');
+    navigate('/integracoes', { replace: true });
+  }, [location.search, navigate, queryClient]);
+
+  async function connectCalendar() {
+    setCalendarBusy(true);
+    try { window.location.assign(await startGoogleCalendarConnection()); }
+    catch (error) { toast.error((error as Error).message); setCalendarBusy(false); }
+  }
+  async function disconnectCalendar() {
+    setCalendarBusy(true);
+    try { await disconnectGoogleCalendar(); await queryClient.invalidateQueries({ queryKey: ['google_calendar_status'] }); toast.success('Agenda desconectada.'); }
+    catch (error) { toast.error((error as Error).message); }
+    finally { setCalendarBusy(false); }
+  }
 
   async function start() {
     setBusy(true); setProblem('');
@@ -123,6 +146,9 @@ export default function Integracoes() {
   return <main className="max-w-3xl mx-auto p-6 space-y-6">
     <Link to="/configuracoes" className="text-secondary underline">Voltar às configurações</Link>
     <h1 className="text-2xl font-bold">Assistentes de IA</h1>
+    <section className="bg-white border rounded-2xl p-6 space-y-3"><h2 className="font-semibold">Google Agenda</h2><p className="text-sm text-gray-600">Sincronize retornos e visitas escolhidos em Meu dia. O MatchEstate usa um calendário próprio chamado “MatchEstate”.</p>
+      {calendar.isLoading ? <p role="status">Verificando conexão...</p> : calendar.data?.connected ? <div className="flex items-center justify-between gap-3"><p role="status">Conectado · {calendar.data.calendarName ?? 'MatchEstate'}</p><button disabled={calendarBusy} onClick={() => void disconnectCalendar()} className="underline disabled:opacity-50">Desconectar</button></div> : <><p className="text-sm">{calendar.error ? 'A integração ainda não está configurada no servidor.' : 'Nenhuma agenda conectada.'}</p><button disabled={calendarBusy || !!calendar.error} onClick={() => void connectCalendar()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">{calendarBusy ? 'Abrindo Google...' : 'Conectar Google Agenda'}</button></>}
+    </section>
     {!configured ? <p role="status">A conexão com assistentes está sendo configurada.</p> : <>
       <section className="bg-white border rounded-2xl p-6 space-y-4">
         {isCallback ? <>

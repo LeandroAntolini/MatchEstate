@@ -29,7 +29,7 @@ export function createWebMcpHandler(config: McpConfig, dependencies: McpDependen
       const identity = await dependencies.verifyIdentity({ authorization: request.headers.get('authorization') ?? undefined });
       await dependencies.resolveConnection(identity);
       if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...Object.fromEntries(headers), Allow: 'POST' } });
-      const server = createIdentityServer(identity, dependencies.resolveConnection);
+      const server = createIdentityServer(identity, dependencies.resolveConnection, dependencies.database);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 65536,
       });

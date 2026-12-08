@@ -59,7 +59,7 @@ test('official MCP client discovers identity tool and isolates two brokers acros
     resolveConnection: async identity => {
       if (revoked.has(identity.subject)) throw new McpAccessError(403, 'connection_required');
       const brokerId = identity.subject === 'external-a' ? 'broker-a' : 'broker-b';
-      return { brokerId, name: brokerId, role: 'Autônomo', portfolios: ['pessoal'], permissions: ['crm:read'] };
+      return { brokerId, name: brokerId, role: 'Autônomo', agencyId: null, portfolios: ['pessoal'], permissions: ['crm:read'] };
     },
   });
   const http = createServer((request, response) => { void handler(request, response); });
