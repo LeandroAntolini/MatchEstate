@@ -4,7 +4,7 @@
 
 **Goal:** Create revocable, expiring public property links that show only the approved property summary and temporary photo URLs.
 
-**Architecture:** Store a hash of a random bearer token in a private RLS-protected table. An authenticated Edge Function validates edit permission and creates/revokes shares; an unauthenticated Edge Function resolves the token and signs private photos. React Router exposes a public page, while property details provide create, copy, revoke, and WhatsApp-draft actions.
+**Architecture:** Store a hash of a random bearer token in a private RLS-protected table. An authenticated Edge Function validates edit permission and creates shares; the creator lists and revokes links through the table's RLS policies; an unauthenticated Edge Function resolves the token and signs private photos. React Router exposes a public page, while property details provide create, copy, revoke, and WhatsApp-draft actions.
 
 **Tech Stack:** React, React Router, Supabase JS, Supabase Edge Functions (`@supabase/server`), PostgreSQL RLS, Supabase Storage signed URLs.
 
@@ -23,7 +23,7 @@
 
 - Anonymous direct table/storage access: prove no read grant exists.
 - Invalid, expired, revoked, or unavailable property token: return generic 404.
-- Owner-only create/revoke: reject partners and users without edit access.
+- Create is restricted to users with edit access; revocation is restricted to the share creator.
 - Property changes after share creation: only return current safe fields when status remains Disponível.
 - Photos missing, malformed, or from another property path: omit them; never sign an unrelated path.
 
@@ -31,7 +31,7 @@
 
 - `supabase/migrations/<generated>_property_public_shares.sql`: share table, private RLS, grants, indexes.
 - `supabase/tests/property-public-share-smoke.sql`: grants and RLS smoke coverage.
-- `supabase/functions/_shared/property-share.ts`: token/hash and safe-field helpers.
+- `supabase/functions/_shared/property-share.js`: token/hash and safe-field helpers.
 - `supabase/functions/create-property-share/index.ts`: authenticated create/list/revoke.
 - `supabase/functions/resolve-property-share/index.ts`: public token resolution and signed photos.
 - `supabase/functions/*/deno.json`: pinned function imports.
@@ -54,13 +54,13 @@
 
 - [ ] Add SQL smoke checks for no anon table privilege, creator-only metadata visibility, and revocation-only update permission.
 - [ ] Run checks against a local Supabase DB or report the exact missing local dependency.
-- [ ] Create table, hash check, property/creator foreign keys, active-share index, RLS policies, and least-privilege grants.
+- [ ] Create table, hash check, property/creator foreign keys, property/creator indexes; multiple independent active links are allowed, RLS policies, and least-privilege grants.
 - [ ] Re-run checks and verify migration diff contains no public property/storage access.
 
 ### Task 2: Edge Function contract
 
 **Files:**
-- Create: `supabase/functions/_shared/property-share.ts`
+- Create: `supabase/functions/_shared/property-share.js`
 - Modify: generated function directories for create and resolve
 - Modify: `supabase/config.toml`
 - Test: shared helper and function authorization behavior
@@ -72,7 +72,7 @@
 
 - [ ] Write helper tests for 256-bit token format, SHA-256 hash format, and safe response projection.
 - [ ] Verify helper tests fail before implementation, then pass.
-- [ ] Implement create/list/revoke using user claims, RLS-scoped property validation, and service-role insert limited to the verified user/property.
+- [ ] Implement creation using user claims, RLS-scoped property validation, and service-role insert limited to the verified user/property.
 - [ ] Implement resolver with generic 404 responses, status/expiry/revocation checks, property-path validation, 1-hour signed URLs, and `Cache-Control: no-store`.
 - [ ] Set `verify_jwt = false` only for the resolver; use `withSupabase({ auth: 'user' })` for the create function.
 - [ ] Run `supabase functions serve` checks if local containers are available; otherwise rely on static checks and hosted Preview compile, documenting the limitation.
@@ -90,7 +90,7 @@
 - Property details call the authenticated function and list metadata under RLS.
 
 - [ ] Create a public route with loading, unavailable-link, gallery, and property-summary states.
-- [ ] Add owner actions to create, copy, and revoke one active link; show expiry date.
+- [ ] Add owner actions to create, copy, and revoke separate revocable links; show expiry date.
 - [ ] Open WhatsApp with the title and public link in a draft; never send automatically.
 - [ ] Confirm the UI omits street, number, unit, coordinates, builder links, and client data.
 
