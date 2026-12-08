@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './components/AuthProvider';
@@ -27,16 +27,12 @@ import Construtoras from './pages/Construtoras';
 import NovoImovel from './pages/NovoImovel';
 import EditarImovel from './pages/EditarImovel';
 import React from 'react';
-import { useAppStore } from './store';
 import toast from 'react-hot-toast';
 
 const queryClient = new QueryClient();
 
 function ProtectedRoute() {
   const { session, loading, error, refreshProfile, signOut } = useAuth();
-  const broker = useAppStore(state => state.user);
-  const location = useLocation();
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -57,10 +53,6 @@ function ProtectedRoute() {
         <button className="px-4 py-2" onClick={() => void signOut().catch(() => toast.error('Não foi possível sair. Tente novamente.'))}>Sair</button>
       </div>
     </main>;
-  }
-
-  if (!broker?.agencyId && location.pathname === '/') {
-    return <Navigate to="/imobiliarias" replace />;
   }
 
   return <Outlet />;
@@ -111,4 +103,5 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+
 
