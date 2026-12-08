@@ -49,7 +49,8 @@ export async function savePropertyWithPhotos(
       paths.set(photo, path);
     }
     const savedPhotos = photos.map(photo => paths.get(photo)!);
-    const { error } = await client.from('properties').update({ ...input.values, fotos: savedPhotos, foto_principal: paths.get(input.main) ?? savedPhotos[0] ?? '' })
+    const mutableValues = Object.fromEntries(Object.entries(input.values).filter(([key]) => key !== 'corretor_id'));
+    const { error } = await client.from('properties').update({ ...mutableValues, fotos: savedPhotos, foto_principal: paths.get(input.main) ?? savedPhotos[0] ?? '' })
       .eq('id', id).eq('version', version).select('id').single();
     if (error) throw error;
     return { id };
