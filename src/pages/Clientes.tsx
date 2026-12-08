@@ -25,7 +25,7 @@ import {
   History,
   Globe
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cn, formatDate, formatCurrency } from '../lib/utils';
@@ -33,6 +33,7 @@ import { useAppStore } from '../store';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
+import { todayInSaoPaulo } from '../lib/client-followups';
 
 const FUNNEL_STAGES: FunnelStage[] = [
   'Novo Lead', 
@@ -46,15 +47,31 @@ const FUNNEL_STAGES: FunnelStage[] = [
   'Perdido / Arquivado'
 ];
 
+const CLIENT_STAGE_TABS = [
+  { id: 'todos', label: 'Todos', stages: [] },
+  { id: 'leads', label: 'Leads e visitas', stages: ['Novo Lead', 'Em Atendimento', 'Visita Agendada'] },
+  { id: 'propostas', label: 'Propostas abertas', stages: ['Proposta Enviada', 'Aguardando Resposta', 'Assinando Contrato', 'Finalizando Compra'] },
+  { id: 'vendas', label: 'Vendas concluídas', stages: ['Venda Concluída'] },
+  { id: 'sem-retorno', label: 'Sem retorno', stages: [] },
+  { id: 'perdidos', label: 'Perdidos', stages: ['Perdido / Arquivado'] },
+  { id: 'arquivados', label: 'Arquivados', stages: [] },
+] as const;
+const TERMINAL_CLIENT_STAGES = new Set(['Venda Concluída', 'Perdido / Arquivado']);
+
 export default function Clientes() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedTab = searchParams.get('aba') === 'arquivados'
+    ? CLIENT_STAGE_TABS[CLIENT_STAGE_TABS.length - 1]
+    : CLIENT_STAGE_TABS.find(tab => tab.id === searchParams.get('aba')) ?? CLIENT_STAGE_TABS[0];
+  const showArchived = selectedTab.id === 'arquivados';
   const { user, globalViewMode } = useAppStore();
   const queryClient = useQueryClient();
   const { calculateMatchScore } = useMatchCalculator();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
-  const [showArchived, setShowArchived] = useState(false);
+
 
   const { data: clients = [], isLoading, error } = useQuery({
     queryKey: ['clients'],
@@ -81,6 +98,21 @@ export default function Clientes() {
       }));
     }
   });
+
+  const { data: followups = [], isLoading: followupsLoading, error: followupsError } = useQuery({
+    queryKey: ['client_followups_for_tabs', user?.id, globalViewMode],
+    enabled: selectedTab.id === 'sem-retorno',
+    queryFn: async () => {
+      const { data, error } = await supabase.from('client_followups').select('client_id, due_on');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const clientsWithUpcomingFollowup = useMemo(() => {
+    const today = todayInSaoPaulo();
+    return new Set(followups.filter(item => item.due_on && item.due_on >= today).map(item => item.client_id));
+  }, [followups]);
 
   // Busca imóveis disponíveis para cálculo de matches em tempo real
   const { data: properties = [] } = useQuery({
@@ -148,16 +180,27 @@ export default function Clientes() {
     return clients.filter(client => {
       const matchesSearch = client.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
                            (client.telefone && client.telefone.includes(searchTerm));
-      
-      const matchesTab = user?.role === 'Parceiro' ? true : globalViewMode === 'meu' 
-        ? (client.corretor_id === user?.id && client.visibilidade === 'Privado')
+      const matchesVisibility = user?.role === 'Parceiro' ? true : globalViewMode === 'meu'
+        ? client.corretor_id === user?.id && client.visibilidade === 'Privado'
         : client.visibilidade === 'Agencia';
-
       const matchesStatus = statusFilter === 'Todos' || client.funnel_stage === statusFilter;
+      let matchesStage = false;
 
-      return matchesSearch && matchesTab && matchesStatus && (showArchived ? client.status === 'Inativo' : client.status !== 'Inativo');
+      if (selectedTab.id === 'arquivados') {
+        matchesStage = client.status === 'Inativo';
+      } else if (client.status !== 'Inativo' && selectedTab.id === 'todos') {
+        matchesStage = true;
+      } else if (client.status !== 'Inativo' && selectedTab.id === 'sem-retorno') {
+        matchesStage = !TERMINAL_CLIENT_STAGES.has(client.funnel_stage) && !clientsWithUpcomingFollowup.has(client.id);
+      } else if (client.status !== 'Inativo' && selectedTab.id === 'perdidos') {
+        matchesStage = selectedTab.stages.some(stage => stage === client.funnel_stage);
+      } else if (client.status !== 'Inativo') {
+        matchesStage = selectedTab.stages.some(stage => stage === client.funnel_stage);
+      }
+
+      return matchesSearch && matchesVisibility && matchesStatus && matchesStage;
     });
-  }, [clients, searchTerm, globalViewMode, statusFilter, user?.id, user?.role, showArchived]);
+  }, [clients, searchTerm, globalViewMode, statusFilter, user?.id, user?.role, selectedTab, clientsWithUpcomingFollowup]);
 
   const getStatusColor = (stage: string) => {
     switch (stage) {
@@ -174,13 +217,13 @@ export default function Clientes() {
     }
   };
 
-  if (error) {
+  if (error || (selectedTab.id === 'sem-retorno' && followupsError)) {
     return (
       <div className="p-12 text-center bg-white rounded-3xl border border-red-100 max-w-2xl mx-auto mt-10">
         <Users size={48} className="mx-auto text-red-200 mb-4" />
         <h2 className="text-xl font-bold text-gray-900 mb-2">Erro ao carregar clientes</h2>
         <p className="text-gray-500 mb-6">Não foi possível conectar ao banco de dados.</p>
-        <button onClick={() => queryClient.invalidateQueries({ queryKey: ['clients'] })} className="px-6 py-2 bg-secondary text-white rounded-xl font-bold">Tentar novamente</button>
+        <button onClick={() => { void queryClient.invalidateQueries({ queryKey: ['clients'] }); if (selectedTab.id === 'sem-retorno') void queryClient.invalidateQueries({ queryKey: ['client_followups_for_tabs'] }); }} className="px-6 py-2 bg-secondary text-white rounded-xl font-bold">Tentar novamente</button>
       </div>
     );
   }
@@ -200,9 +243,42 @@ export default function Clientes() {
       </div>
 
       <div className="flex gap-2" role="group" aria-label="Situação dos clientes">
-        <button aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={cn('px-4 py-2 rounded-lg border text-sm font-semibold', !showArchived && 'bg-primary text-white')}>Em atendimento</button>
-        <button aria-pressed={showArchived} onClick={() => setShowArchived(true)} className={cn('px-4 py-2 rounded-lg border text-sm font-semibold', showArchived && 'bg-primary text-white')}>Arquivados</button>
+        <button
+          aria-pressed={!showArchived}
+          onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('aba'); return next; })}
+          className={cn('px-4 py-2 rounded-lg border text-sm font-semibold', !showArchived && 'bg-primary text-white')}
+        >Em atendimento</button>
+        <button
+          aria-pressed={showArchived}
+          onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('aba', 'arquivados'); return next; })}
+          className={cn('px-4 py-2 rounded-lg border text-sm font-semibold', showArchived && 'bg-primary text-white')}
+        >Arquivados</button>
       </div>
+      {!showArchived && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clientes por etapa">
+          {CLIENT_STAGE_TABS.filter(tab => tab.id !== 'arquivados').map(tab => {
+            const isSelected = selectedTab.id === tab.id;
+            return (
+              <button
+                key={tab.id}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setSearchParams(current => {
+                    const next = new URLSearchParams(current);
+                    if (tab.id === 'todos') next.delete('aba');
+                    else next.set('aba', tab.id);
+                    return next;
+                  });
+                  setStatusFilter('Todos');
+                }}
+                className={cn('px-4 py-2 rounded-lg border text-sm font-semibold transition-colors', isSelected ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 hover:bg-gray-50')}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
         <div className="flex flex-1 items-center gap-3 w-full">
           <div className="relative flex-1">
@@ -223,7 +299,7 @@ export default function Clientes() {
         </div>
       </div>
 
-      {isLoading ? (
+      {isLoading || (selectedTab.id === 'sem-retorno' && followupsLoading) ? (
         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 text-secondary animate-spin" /></div>
       ) : filteredClients.length > 0 ? (
         <div className={cn("grid gap-4", viewMode === 'grid' ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" : "grid-cols-1")}>
