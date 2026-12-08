@@ -20,7 +20,8 @@ export function createMcpHandler(config: McpConfig, dependencies: McpDependencie
       return;
     }
     // Native clients may omit Origin. Browsers may call from the CRM only.
-    if (request.headers.origin && request.headers.origin !== new URL(config.resource).origin) {
+    const browserOrigins = [new URL(config.resource).origin, ...(config.browserOrigins ?? [])];
+    if (request.headers.origin && !browserOrigins.includes(request.headers.origin)) {
       response.writeHead(403).end();
       return;
     }

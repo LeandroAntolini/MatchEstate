@@ -16,6 +16,7 @@ export default function Integracoes() {
   const [identity, setIdentity] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [accessResult, setAccessResult] = useState('');
   const configured = !!(mcpAuthConfig.domain && mcpAuthConfig.clientId && mcpAuthConfig.audience);
   const connections = useQuery({
     queryKey: ['mcp_connections', user?.id], enabled: !!user && configured,
@@ -77,6 +78,34 @@ export default function Integracoes() {
       toast.success('Conexão revogada.');
     } catch { setProblem('Não foi possível revogar. Atualize e tente novamente.'); } finally { setBusy(false); }
   }
+  async function checkAccess() {
+    setBusy(true); setProblem(''); setAccessResult('');
+    let client: import('@modelcontextprotocol/sdk/client/index.js').Client | undefined;
+    try {
+      const oauthToken = await getMcpAuthClient().getTokenSilently();
+      const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+        import('@modelcontextprotocol/sdk/client/index.js'),
+        import('@modelcontextprotocol/sdk/client/streamableHttp.js'),
+      ]);
+      client = new Client({ name: 'matchestate-access-check', version: '1.0.0' });
+      await client.connect(new StreamableHTTPClientTransport(new URL('/api/mcp', window.location.origin), {
+        requestInit: { headers: { Authorization: 'Bearer ' + oauthToken } },
+      }));
+      const result = await client.callTool({ name: 'minha_conexao', arguments: {} });
+      const broker = result.structuredContent as { name?: string; role?: string } | undefined;
+      if (result.isError || !broker?.name || !broker.role) throw new Error('invalid_identity');
+      setAccessResult('Acesso autorizado para ' + broker.name + ' · ' + broker.role + '.');
+    } catch (error) {
+      if ((error as { code?: number }).code === 403) {
+        setAccessResult('Acesso bloqueado. Não há vínculo ativo para esta identidade.');
+      } else {
+        setProblem('Não foi possível verificar a identidade. Conecte sua identidade novamente e tente verificar o acesso.');
+      }
+    } finally {
+      if (client) await client.close().catch(() => undefined);
+      setBusy(false);
+    }
+  }
   if (loading) return <p role="status" className="p-8">Carregando sua conta...</p>;
   if (!user) return <main className="p-8 space-y-4"><p>Entre na sua conta do CRM e reinicie a conexão nas integrações.</p><Link to="/login" className="underline">Entrar no MatchEstate</Link></main>;
   return <main className="max-w-3xl mx-auto p-6 space-y-6">
@@ -96,6 +125,8 @@ export default function Integracoes() {
         </>}
       </section>
       <section className="space-y-3"><h2 className="font-semibold">Conexões autorizadas</h2>
+        <button disabled={busy} onClick={() => void checkAccess()} className="text-secondary underline disabled:opacity-50">Verificar acesso</button>
+        {accessResult && <p role="status">{accessResult}</p>}
         {connections.isLoading ? <p role="status">Carregando conexões...</p> : connections.error ? <p role="alert">Não foi possível carregar as conexões.</p> : !connections.data?.length ? <p>Você ainda não tem conexões autorizadas.</p> :
           connections.data.map(connection => {
             const active = !connection.revoked_at && new Date(connection.expires_at).getTime() > Date.now();

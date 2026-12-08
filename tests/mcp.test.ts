@@ -33,6 +33,8 @@ test('MCP stays disabled until its resource, issuer and approved clients are con
   assert.equal(readMcpConfig({ ...env, MCP_RESOURCE_URL: 'http://crm.example/api/mcp' }), null);
   assert.equal(readMcpConfig({ ...env, MCP_OAUTH_JWKS_URL: 'https://other.example/keys' }), null);
   assert.deepEqual(protectedResourceMetadata(config).scopes_supported, ['crm:read']);
+  assert.equal(readMcpConfig({ ...env, MCP_BROWSER_ORIGINS: 'https://crm.example/path' }), null);
+  assert.deepEqual(readMcpConfig({ ...env, MCP_BROWSER_ORIGINS: 'https://preview.example' })?.browserOrigins, ['https://preview.example']);
 });
 
 test('only signed tokens for this resource, issuer, client and scope identify the caller', async () => {

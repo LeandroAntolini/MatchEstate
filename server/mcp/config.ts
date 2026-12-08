@@ -3,6 +3,7 @@ export interface McpConfig {
   issuer: string;
   jwksUrl: string;
   clientIds: string[];
+  browserOrigins?: string[];
 }
 
 function httpsUrl(value: string | undefined): URL {
@@ -21,7 +22,15 @@ export function readMcpConfig(env: NodeJS.ProcessEnv): McpConfig | null {
     const jwks = httpsUrl(env.MCP_OAUTH_JWKS_URL);
     const clientIds = (env.MCP_OAUTH_CLIENT_IDS ?? '').split(',').map(value => value.trim()).filter(Boolean);
     if (resource.pathname !== '/api/mcp' || issuer.origin !== jwks.origin || !clientIds.length) return null;
-    return { resource: resource.href, issuer: issuer.href, jwksUrl: jwks.href, clientIds };
+    const config: McpConfig = { resource: resource.href, issuer: issuer.href, jwksUrl: jwks.href, clientIds };
+    if (env.MCP_BROWSER_ORIGINS) {
+      config.browserOrigins = env.MCP_BROWSER_ORIGINS.split(',').map(value => {
+        const origin = httpsUrl(value.trim());
+        if (origin.pathname !== '/') throw new Error('Invalid browser origin');
+        return origin.origin;
+      });
+    }
+    return config;
   } catch {
     return null;
   }

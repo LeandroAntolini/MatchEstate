@@ -45,6 +45,8 @@ O resource identifica a API. Ao escolher o endpoint de homologação, ajustar au
 
 ## Pendências para concluir a etapa 1
 
+Requisito de experiência esclarecido pelo usuário: o corretor usa a conta existente do CRM e autoriza o assistente. A criação do tenant/aplicativos Auth0 é uma configuração administrativa central. O login separado Auth0 do piloto não é o fluxo final. Antes de liberar para corretores, integrar o login CRM por SSO/federação e demonstrar uma única autenticação, seguida do consentimento. Validar o custo e a disponibilidade dessa federação no plano escolhido antes de implementar.
+
 1. O aplicativo first-party de integrações já existe. Registrar separadamente o cliente apropriado ao primeiro host de IA e configurar as URLs de retorno reais de cada cliente. Preferir registro manual e lista explícita de aplicativos no piloto. Confirmar PKCE S256 e compatibilidade do parâmetro resource com a audience Auth0.
 2. Exercitar o consentimento real por Auth0 e sua revogação. O fluxo e a proteção contra troca de corretor estão implementados e testados localmente. Provar renovação e revogação da autorização delegada antes de expor as consultas de dados da etapa 2.
 3. Homologar a tela de conexões e o retorno de login no navegador, incluindo conta trocada durante o redirecionamento e link de retorno expirado.
