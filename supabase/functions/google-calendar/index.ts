@@ -105,15 +105,20 @@ async function loadActivity(brokerId: string, kind: 'followup' | 'visit', record
 }
 
 async function syncActivity(brokerId: string, kind: 'followup' | 'visit', recordId: string, enabled: boolean) {
-  const { data: existing } = await database.from('google_calendar_items').select('event_id')
+  const { data: existing, error: existingError } = await database.from('google_calendar_items').select('event_id')
     .eq('broker_id', brokerId).eq('kind', kind).eq('record_id', recordId).maybeSingle();
+  if (existingError) throw new Error('calendar_sync_state_unavailable');
   if (!enabled) {
-    const { data: connection } = await database.from('google_calendar_connections').select('calendar_id').eq('broker_id', brokerId).is('disconnected_at', null).maybeSingle();
-    if (existing?.event_id && connection?.calendar_id) {
+    const { data: connection, error: connectionError } = await database.from('google_calendar_connections').select('calendar_id').eq('broker_id', brokerId).is('disconnected_at', null).maybeSingle();
+    if (connectionError) throw new Error('calendar_status_unavailable');
+    if (connection?.calendar_id) {
       const { accessToken } = await googleToken(brokerId);
-      await deleteEvent(accessToken, connection.calendar_id, existing.event_id);
+      const eventId = existing?.event_id ?? deterministicCalendarEventId(kind, recordId);
+      await deleteEvent(accessToken, connection.calendar_id, eventId);
     }
-    await database.from('google_calendar_items').delete().eq('broker_id', brokerId).eq('kind', kind).eq('record_id', recordId);
+    const { error: deleteError } = await database.from('google_calendar_items').delete()
+      .eq('broker_id', brokerId).eq('kind', kind).eq('record_id', recordId);
+    if (deleteError) throw new Error('calendar_sync_state_failed');
     return { synced: false };
   }
 
