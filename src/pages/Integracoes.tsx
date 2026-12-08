@@ -69,7 +69,7 @@ export default function Integracoes() {
     } catch (error) { setProblem((error as Error).message); } finally { setBusy(false); }
   }
   async function revoke(id: string) {
-    setBusy(true);
+    setBusy(true); setProblem(''); setAccessResult('');
     try {
       const { data, error } = await supabase.from('mcp_connections').update({ revoked_at: new Date().toISOString() })
         .eq('id', id).eq('broker_id', user!.id).select('id').maybeSingle();
