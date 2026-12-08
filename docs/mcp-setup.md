@@ -24,6 +24,10 @@ O consentimento usa duas provas, o token Auth0 e a sessão CRM validada no Auth.
 
 Projeto separado `MatchEstate MCP Homologacao`, ref `vtbcgisbglopgfmbfdbh`, criado após cotação de US$ 0/mês e aprovação do usuário. Branching exigia Pro, então foi usado um projeto gratuito separado. As migrações até o consentimento foram aplicadas como baseline de homologação. Esse histórico de baseline é exclusivo do projeto de testes. A função `mcp-account` está ativa e rejeitou chamada sem autenticação com 401. Há dois corretores fictícios com login confirmado. Credenciais de teste ficam em arquivo local fora do repositório.
 
+O login da conta fictícia foi conferido no Chrome e no navegador lateral. O lateral falhava enquanto o worker PWA interceptava requisições entre origens. Após restringir o worker a GET da própria origem, o login abriu o CRM. O caminho Configurações → Assistentes de IA → Conectar identidade chegou ao login do Auth0 no lateral. Falta o usuário se autenticar para verificar callback, consentimento e revogação com identidade real. A aba principal permanece autenticada como Vanessa.
+
+O Preview tem proteção de acesso da Vercel. Uma chamada externa sem a sessão do Preview recebe a autenticação da Vercel antes do MCP. O teste por um host externo exigirá um endpoint de homologação acessível ao host, com OAuth do MCP ativo. Manter esse item explícito antes de distribuir uma URL de conector.
+
 ## Configuração de servidor
 
 As variáveis abaixo pertencem somente ao backend da Vercel. A habilitação começa desligada. Configurar credenciais de homologação antes do piloto.
