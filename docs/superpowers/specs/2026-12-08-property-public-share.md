@@ -14,12 +14,13 @@ Permitir que a corretora gere um link individual para compartilhar um imóvel co
 
 ## Comportamento
 - A corretora responsável cria um token aleatório de 256 bits; o banco guarda somente SHA-256 do token.
-- O link expira em 30 dias e pode ser revogado. Só um link ativo por imóvel criado pela corretora; gerar outro revoga o anterior.
+- Cada link expira em 30 dias e pode ser revogado individualmente. Um imóvel pode ter vários links ativos independentes.
 - Só imóveis com status Disponível podem gerar ou resolver link. Uma mudança de status torna o link indisponível.
 - A Edge Function de criação exige uma sessão válida e confirma que o usuário pode editar o imóvel.
 - A resolução pública valida token, expiração, revogação e status; retorna somente os campos permitidos e URLs assinadas por 1 hora.
 - Resolução usa resposta sem cache e 404 genérico para token inválido, expirado, revogado ou imóvel inelegível.
-- Na tela autenticada, a corretora pode criar, copiar, abrir o rascunho do WhatsApp e revogar o link.
+- Na tela autenticada, a corretora pode criar links, copiar, abrir o rascunho do WhatsApp e revogar cada link individualmente.
+- Revogar bloqueia novas resoluções; URLs assinadas anteriormente podem permanecer acessíveis por até 1 hora.
 
 ## Abordagem e restrições
 - Edge Functions do Supabase para criação autenticada e resolução anônima; tabela de share com RLS e sem acesso anon.
