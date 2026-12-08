@@ -30,6 +30,10 @@ function redirect(path: string) {
   if (!appOrigin || destination.origin !== appOrigin) return new Response('Calendar OAuth is not configured', { status: 503 });
   return new Response(null, { status: 302, headers: { Location: destination.toString(), 'Cache-Control': 'no-store' } });
 }
+function oauthFailure(reason: string, detail?: Record<string, string | number>) {
+  console.error('google_calendar_oauth_failure', { reason, ...detail });
+  return redirect('/integracoes?googleCalendar=error');
+}
 function stateString() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
@@ -145,10 +149,10 @@ async function callback(request: Request) {
   const stateHash = await hashOAuthState(state);
   const { data: oauthState, error: stateError } = await database.from('google_calendar_oauth_states')
     .select('broker_id,expires_at,consumed_at').eq('state_hash', stateHash).maybeSingle();
-  if (stateError || !oauthState || oauthState.consumed_at || Date.parse(oauthState.expires_at) <= Date.now()) return redirect('/integracoes?googleCalendar=error');
+  if (stateError || !oauthState || oauthState.consumed_at || Date.parse(oauthState.expires_at) <= Date.now()) return oauthFailure('state_invalid');
   const { data: consumed } = await database.from('google_calendar_oauth_states').update({ consumed_at: new Date().toISOString() })
     .eq('state_hash', stateHash).is('consumed_at', null).select('broker_id').maybeSingle();
-  if (!consumed) return redirect('/integracoes?googleCalendar=error');
+  if (!consumed) return oauthFailure('state_replay');
   if (url.searchParams.has('error') || !code) return redirect('/integracoes?googleCalendar=cancelled');
 
   const exchange = await fetch('https://oauth2.googleapis.com/token', {
@@ -156,13 +160,12 @@ async function callback(request: Request) {
     body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
   });
   const tokenData = await exchange.json();
-  if (!exchange.ok || typeof tokenData.access_token !== 'string' || typeof tokenData.scope !== 'string' || !tokenData.scope.split(' ').includes('https://www.googleapis.com/auth/calendar.app.created')) {
-    return redirect('/integracoes?googleCalendar=error');
-  }
+  if (!exchange.ok || typeof tokenData.access_token !== 'string') return oauthFailure('token_exchange_failed', { status: exchange.status, providerError: typeof tokenData.error === 'string' ? tokenData.error : 'unknown' });
+  if (typeof tokenData.scope !== 'string' || !tokenData.scope.split(' ').includes('https://www.googleapis.com/auth/calendar.app.created')) return oauthFailure('calendar_scope_missing');
   const { data: previous } = await database.from('google_calendar_connections').select('calendar_id,refresh_token_ciphertext')
     .eq('broker_id', consumed.broker_id).maybeSingle();
   const refreshToken = typeof tokenData.refresh_token === 'string' ? tokenData.refresh_token : null;
-  if (!refreshToken && !previous?.refresh_token_ciphertext) return redirect('/integracoes?googleCalendar=error');
+  if (!refreshToken && !previous?.refresh_token_ciphertext) return oauthFailure('refresh_token_missing');
   let calendarId = previous?.calendar_id as string | undefined;
   if (!calendarId) {
     const calendarResponse = await fetch('https://www.googleapis.com/calendar/v3/calendars', {
@@ -170,7 +173,7 @@ async function callback(request: Request) {
       body: JSON.stringify({ summary: 'MatchEstate', timeZone: 'America/Sao_Paulo', description: 'Atividades sincronizadas pelo MatchEstate.' }),
     });
     const calendar = await calendarResponse.json();
-    if (!calendarResponse.ok || typeof calendar.id !== 'string') return redirect('/integracoes?googleCalendar=error');
+    if (!calendarResponse.ok || typeof calendar.id !== 'string') return oauthFailure('calendar_create_failed', { status: calendarResponse.status, providerError: typeof calendar.error?.status === 'string' ? calendar.error.status : 'unknown' });
     calendarId = calendar.id;
   }
   const tokenCipher = refreshToken ? await encryptRefreshToken(refreshToken, encryptionKey) : previous!.refresh_token_ciphertext;
@@ -178,7 +181,7 @@ async function callback(request: Request) {
     broker_id: consumed.broker_id, calendar_id: calendarId, refresh_token_ciphertext: tokenCipher,
     connected_at: new Date().toISOString(), disconnected_at: null, updated_at: new Date().toISOString(),
   });
-  if (error) return redirect('/integracoes?googleCalendar=error');
+  if (error) return oauthFailure('connection_save_failed');
   return redirect('/integracoes?googleCalendar=connected');
 }
 
