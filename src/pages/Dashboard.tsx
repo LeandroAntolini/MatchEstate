@@ -67,15 +67,14 @@ export default function Dashboard() {
       });
       const visibleIds = new Set(visibleClients.map(client => client.id));
       const today = todayInSaoPaulo();
-      const nextReturnByClient = new Map(
-        followupRows.map(followup => [followup.client_id, followup.due_on]),
+      const clientsWithUpcomingFollowup = new Set(
+        followupRows.filter(followup => followup.due_on && followup.due_on >= today).map(followup => followup.client_id),
       );
 
       return {
         clientsWithoutReturn: isPartner ? null : visibleClients.filter(client => {
           if (TERMINAL_STAGES.has(client.funnel_stage)) return false;
-          const dueOn = nextReturnByClient.get(client.id);
-          return !dueOn || dueOn < today;
+          return !clientsWithUpcomingFollowup.has(client.id);
         }).length,
         scheduledVisits: isPartner ? null : visitRows.filter(visit => visibleIds.has(visit.client_id)).length,
         openProposals: visibleClients.filter(client => OPEN_PROPOSAL_STAGES.has(client.funnel_stage)).length,
