@@ -15,6 +15,7 @@ import EditarCliente from './pages/EditarCliente';
 import ClienteDetalhes from './pages/ClienteDetalhes';
 import Imoveis from './pages/Imoveis';
 import ImovelDetalhes from './pages/ImovelDetalhes';
+import PublicPropertyShare from './pages/PublicPropertyShare';
 import Matches from './pages/Matches';
 import Dados from './pages/Dados';
 import Login from './pages/Login';
@@ -72,6 +73,7 @@ const router = createBrowserRouter(createRoutesFromElements(<>
             {/* Rota Pública do Site Personalizado */}
             
             {/* Rota Pública de Imóveis */}
+            <Route path="/imovel-compartilhado/:token" element={<PublicPropertyShare />} />
             
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Layout />}>
@@ -106,3 +108,4 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+

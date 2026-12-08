@@ -67,15 +67,14 @@ export default function Dashboard() {
       });
       const visibleIds = new Set(visibleClients.map(client => client.id));
       const today = todayInSaoPaulo();
-      const nextReturnByClient = new Map(
-        followupRows.map(followup => [followup.client_id, followup.due_on]),
+      const clientsWithUpcomingFollowup = new Set(
+        followupRows.filter(followup => followup.due_on && followup.due_on >= today).map(followup => followup.client_id),
       );
 
       return {
         clientsWithoutReturn: isPartner ? null : visibleClients.filter(client => {
           if (TERMINAL_STAGES.has(client.funnel_stage)) return false;
-          const dueOn = nextReturnByClient.get(client.id);
-          return !dueOn || dueOn < today;
+          return !clientsWithUpcomingFollowup.has(client.id);
         }).length,
         scheduledVisits: isPartner ? null : visitRows.filter(visit => visibleIds.has(visit.client_id)).length,
         openProposals: visibleClients.filter(client => OPEN_PROPOSAL_STAGES.has(client.funnel_stage)).length,
@@ -103,18 +102,18 @@ export default function Dashboard() {
   const cards = [
     ...(isPartner ? [] : [{
       label: 'Clientes sem retorno', value: indicators.data.clientsWithoutReturn!,
-      detail: 'Sem próxima ação futura', path: '/clientes', icon: Users, color: 'text-amber-700', bg: 'bg-amber-50',
+      detail: 'Sem próxima ação futura', path: '/clientes?aba=sem-retorno', icon: Users, color: 'text-amber-700', bg: 'bg-amber-50',
     }, {
       label: 'Visitas agendadas', value: indicators.data.scheduledVisits!,
       detail: 'Inclui visitas pendentes de resultado', path: '/meu-dia', icon: CalendarCheck, color: 'text-blue-700', bg: 'bg-blue-50',
     }]),
     {
       label: 'Propostas abertas', value: indicators.data.openProposals,
-      detail: 'Da proposta enviada à finalização', path: '/clientes', icon: FileText, color: 'text-violet-700', bg: 'bg-violet-50',
+      detail: 'Da proposta enviada à finalização', path: '/clientes?aba=propostas', icon: FileText, color: 'text-violet-700', bg: 'bg-violet-50',
     },
     {
       label: 'Vendas concluídas', value: indicators.data.completedSales,
-      detail: 'Clientes com venda concluída', path: '/clientes', icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-50',
+      detail: 'Clientes com venda concluída', path: '/clientes?aba=vendas', icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-50',
     },
   ];
 

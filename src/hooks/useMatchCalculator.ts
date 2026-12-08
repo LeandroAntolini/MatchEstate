@@ -1,140 +1,120 @@
-"use client";
+import { useCallback } from 'react';
 
-import { Client, Property } from '../types';
+type MatchResult = {
+  total: number;
+  details: {
+    localizacao: number;
+    preco: number;
+    quartos: number;
+    tipo: number;
+    area: number;
+    lazer: number;
+    acabamento: number;
+    financiamento: number;
+    proximidadePraia: number;
+  };
+};
+
+const normalize = (value: unknown) => String(value ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .trim()
+  .toLocaleLowerCase('pt-BR');
+
+const asList = (value: unknown): unknown[] => Array.isArray(value) ? value : value ? [value] : [];
+const numberValue = (...values: unknown[]) => {
+  const value = values.find(item => item !== null && item !== undefined && item !== '');
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+export function calculateMatchScore(client: any, property: any): MatchResult {
+  const details: MatchResult['details'] = {
+    localizacao: 0,
+    preco: 0,
+    quartos: 0,
+    tipo: 0,
+    area: 0,
+    lazer: 0,
+    acabamento: 0,
+    financiamento: 0,
+    proximidadePraia: 0
+  };
+  const empty = { total: 0, details };
+  const profile = client?.perfil_interesse || client?.perfilInteresse;
+  if (!profile || client?.permitir_match === false) return empty;
+
+  const targetPropertyId = profile.property_id || profile.propertyId;
+  const purpose = asList(profile.finalidade).map(normalize);
+  const propertyPurpose = normalize(property?.finalidade);
+  const wantsRent = purpose.some(value => value === 'alugar' || value === 'aluguel');
+  const wantsBuy = purpose.some(value => value === 'comprar' || value === 'venda');
+  const isRent = propertyPurpose === 'alugar' || propertyPurpose === 'aluguel';
+  const isBuy = propertyPurpose === 'comprar' || propertyPurpose === 'venda';
+  const hasPurpose = wantsRent || wantsBuy;
+  const purposeMatches = (wantsRent && isRent) || (wantsBuy && isBuy);
+  if (hasPurpose && !purposeMatches) return empty;
+
+  const desiredTypes = asList(profile.tipos).map(normalize);
+  if (desiredTypes.length && !desiredTypes.includes(normalize(property?.tipo))) return empty;
+
+  const desiredCity = normalize(profile.cidade);
+  const propertyCity = normalize(property?.cidade);
+  const desiredState = normalize(profile.estado);
+  const propertyState = normalize(property?.estado);
+  if (desiredCity && propertyCity !== desiredCity) return empty;
+  if (desiredState && propertyState && propertyState !== desiredState) return empty;
+
+  const budgetMax = numberValue(profile.orcamentoMax, profile.orcamento_max);
+  const price = numberValue(property?.preco);
+  if (budgetMax > 0 && price > budgetMax) return empty;
+
+  const avoided = asList(profile.bairrosEvitar || profile.bairros_evitar).map(normalize);
+  if (avoided.includes(normalize(property?.bairro))) return empty;
+
+  if (targetPropertyId && targetPropertyId === property?.id) {
+    return { total: 100, details: { ...details, localizacao: 100, preco: 100, quartos: 100, tipo: 100, area: 100, lazer: 100 } };
+  }
+
+  const weights: Record<string, number> = { localizacao: 30, preco: 25, quartos: 20, tipo: 10, area: 5, lazer: 10 };
+  const active: string[] = [];
+  const bairros = asList(profile.bairros).map(normalize);
+  const roomsMin = numberValue(profile.quartosMin, profile.quartos_min);
+  const areaMin = numberValue(profile.areaMin, profile.area_min);
+  const features = asList(profile.caracteristicas).map(normalize);
+  const propertyFeatures = asList(property?.caracteristicas).map(normalize);
+
+  if (desiredCity || bairros.length) {
+    active.push('localizacao');
+    details.localizacao = bairros.length
+      ? (bairros.includes(normalize(property?.bairro)) ? 100 : 50)
+      : 100;
+  }
+  if (budgetMax > 0) { active.push('preco'); details.preco = 100; }
+  if (roomsMin > 0) {
+    active.push('quartos');
+    const rooms = numberValue(property?.quartos);
+    details.quartos = rooms >= roomsMin ? 100 : rooms === roomsMin - 1 ? 40 : 0;
+  }
+  if (desiredTypes.length) { active.push('tipo'); details.tipo = 100; }
+  if (areaMin > 0) {
+    active.push('area');
+    const area = numberValue(property?.area_util, property?.areaUtil);
+    details.area = area >= areaMin ? 100 : area >= areaMin * 0.8 ? 50 : 0;
+  }
+  if (features.length) {
+    active.push('lazer');
+    const found = features.filter(feature => propertyFeatures.includes(feature)).length;
+    details.lazer = Math.round(found / features.length * 100);
+  }
+  if (!active.length) return empty;
+
+  const activeWeight = active.reduce((sum, key) => sum + weights[key], 0);
+  const weightedScore = active.reduce((sum, key) => sum + weights[key] * details[key as keyof MatchResult['details']], 0);
+  return { total: Math.round(weightedScore / activeWeight), details };
+}
 
 export function useMatchCalculator() {
-  const calculateMatchScore = (client: any, property: any) => {
-    let score = 0;
-    
-    // Pesos definidos (Total 100)
-    const weights = {
-      localizacao: 30,
-      preco: 25,
-      quartos: 20,
-      tipo: 10,
-      area: 5,
-      caracteristicas: 10
-    };
-
-    const details = {
-      localizacao: 0,
-      preco: 0,
-      quartos: 0,
-      tipo: 0,
-      area: 0,
-      lazer: 0,
-      acabamento: 70,
-      financiamento: 100,
-      proximidadePraia: 80
-    };
-
-    // Suporte para snake_case do Supabase ou camelCase do TS
-    const profile = client?.perfil_interesse || client?.perfilInteresse;
-    const areaUtil = property?.area_util || property?.areaUtil || 0;
-    const propFeatures = property?.caracteristicas || [];
-
-    // Se não houver perfil de interesse, o match é zero
-    if (!profile) {
-      return { total: 0, details };
-    }
-
-    // NOVO: Se o cliente foi captado diretamente para este imóvel específico, retorna 100% de Match!
-    const targetPropertyId = profile.property_id || profile.propertyId;
-    if (targetPropertyId && targetPropertyId === property.id) {
-      return {
-        total: 100,
-        details: {
-          localizacao: 100,
-          preco: 100,
-          quartos: 100,
-          tipo: 100,
-          area: 100,
-          lazer: 100,
-          acabamento: 100,
-          financiamento: 100,
-          proximidadePraia: 100
-        }
-      };
-    }
-
-    // A contact-only registration has no evidence for a property match yet.
-    const hasPreferences = profile.cidade?.trim() || profile.bairros?.length || profile.tipos?.length
-      || Number(profile.orcamentoMax || profile.orcamento_max) > 0
-      || Number(profile.quartosMin || profile.quartos_min) > 0
-      || Number(profile.areaMin || profile.area_min) > 0 || profile.caracteristicas?.length;
-    if (!hasPreferences) return { total: 0, details };
-
-    // 1. Localização (30 pts) - Maior Peso
-    const bairrosAlvo = Array.isArray(profile.bairros) ? profile.bairros : [];
-    if (bairrosAlvo.length > 0 && property.bairro && bairrosAlvo.includes(property.bairro)) {
-      details.localizacao = 100;
-      score += weights.localizacao;
-    } else if (profile.cidade === property.cidade) {
-      details.localizacao = 50;
-      score += weights.localizacao * 0.5;
-    }
-
-    // 2. Preço (25 pts) - Alto Peso
-    const orcamentoMax = profile.orcamentoMax || profile.orcamento_max || 0;
-    if (orcamentoMax > 0) {
-      if (property.preco <= orcamentoMax) {
-        details.preco = 100;
-        score += weights.preco;
-      } else if (property.preco <= orcamentoMax * 1.1) {
-        details.preco = 60;
-        score += weights.preco * 0.6;
-      } else if (property.preco <= orcamentoMax * 1.2) {
-        details.preco = 30;
-        score += weights.preco * 0.3;
-      }
-    }
-
-    // 3. Quartos (20 pts) - Alto Peso
-    const quartosMin = profile.quartosMin || profile.quartos_min || 0;
-    if (property.quartos >= quartosMin) {
-      details.quartos = 100;
-      score += weights.quartos;
-    } else if (quartosMin > 0 && property.quartos === quartosMin - 1) {
-      details.quartos = 40;
-      score += weights.quartos * 0.4;
-    }
-
-    // 4. Tipo de Imóvel (10 pts)
-    const tiposAlvo = Array.isArray(profile.tipos) ? profile.tipos : [];
-    if (tiposAlvo.includes(property.tipo)) {
-      details.tipo = 100;
-      score += weights.tipo;
-    }
-
-    // 5. Área Útil (5 pts)
-    const areaMin = profile.areaMin || profile.area_min || 0;
-    if (areaUtil >= areaMin) {
-      details.area = 100;
-      score += weights.area;
-    } else if (areaMin > 0 && areaUtil >= areaMin * 0.8) {
-      details.area = 50;
-      score += weights.area * 0.5;
-    }
-
-    // 6. Características / Lazer (10 pts)
-    const featuresAlvo = Array.isArray(profile.caracteristicas) ? profile.caracteristicas : [];
-    if (featuresAlvo.length > 0) {
-      const commonFeatures = propFeatures.filter((c: string) => 
-        featuresAlvo.includes(c)
-      );
-      const featureRatio = commonFeatures.length / featuresAlvo.length;
-      details.lazer = Math.round(featureRatio * 100);
-      score += weights.caracteristicas * featureRatio;
-    } else {
-      details.lazer = 100;
-      score += weights.caracteristicas;
-    }
-
-    return {
-      total: Math.round(score),
-      details
-    };
-  };
-
-  return { calculateMatchScore };
+  const calculate = useCallback(calculateMatchScore, []);
+  return { calculateMatchScore: calculate };
 }

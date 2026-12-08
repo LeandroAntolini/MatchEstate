@@ -5,7 +5,7 @@ import { RecordSharing } from '../components/RecordSharing';
 import { PrivateImage } from '../components/PrivateImage';
 "use client";
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../integrations/supabase/client';
@@ -38,6 +38,7 @@ import { useAuth } from '../components/AuthProvider';
 import { useAppStore } from '../store';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
+import { useMatchCalculator } from '../hooks/useMatchCalculator';
 
 const FUNNEL_STAGES: FunnelStage[] = [
   'Novo Lead', 
@@ -57,6 +58,7 @@ export default function ClienteDetalhes() {
   const { user } = useAuth();
   const { user: storeUser } = useAppStore();
   const queryClient = useQueryClient();
+  const { calculateMatchScore } = useMatchCalculator();
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -122,19 +124,52 @@ export default function ClienteDetalhes() {
     enabled: !!client
   });
 
-  const { data: matches = [] } = useQuery({
+  const { data: persistedMatches = [] } = useQuery({
     queryKey: ['client_matches', id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('matches')
-        .select('*, properties(*)')
-        .eq('client_id', id)
-        .order('score', { ascending: false });
+        .select('*')
+        .eq('client_id', id);
       if (error) throw error;
       return data;
     },
     enabled: !!client
   });
+
+  const { data: availableProperties = [] } = useQuery({
+    queryKey: ['client_match_properties', id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('properties')
+        .select('*')
+        .eq('status', 'Disponível')
+        .eq('permitir_match', true);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!client && client.permitir_match === true
+  });
+
+  const matches = useMemo(() => {
+    if (!client || !client.permitir_match || storeUser?.role === 'Parceiro') return [];
+    return availableProperties
+      .filter((property: any) =>
+        (property.corretor_id === storeUser?.id || property.visibilidade === 'Agencia')
+      )
+      .map((property: any) => {
+        const result = calculateMatchScore(client, property);
+        const persisted = persistedMatches.find((match: any) => match.property_id === property.id);
+        return {
+          id: persisted?.id || `${client.id}-${property.id}`,
+          score: result.total,
+          status: persisted?.status || 'Novo',
+          properties: property
+        };
+      })
+      .filter((match: any) => match.score >= 50)
+      .sort((a: any, b: any) => b.score - a.score);
+  }, [client, availableProperties, persistedMatches, calculateMatchScore, storeUser]);
 
   const updateStatusMutation = useMutation({
     mutationFn: async (newStage: FunnelStage) => {
@@ -478,7 +513,7 @@ export default function ClienteDetalhes() {
                   </div>
                 </div>
               ))}
-              {matches.length === 0 && <p className="text-center text-gray-400 text-sm italic">Sem matches no momento.</p>}
+              {matches.length === 0 && <p className="text-center text-gray-400 text-sm italic">Nenhum imóvel disponível atende aos critérios de compatibilidade (50% ou mais).</p>}
             </div>
           </div>
         </div>
