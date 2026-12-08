@@ -6,7 +6,8 @@ export interface AccountBridgeDependencies {
   origins: string[];
   verifyIdentity: (headers: { authorization?: string }) => Promise<McpIdentity>;
   identify: (identity: McpIdentity) => Promise<BrokerConnection>;
-  link: (crmToken: unknown, identity: McpIdentity) => Promise<{ connectionId: string; brokerId: string }>;
+  linkTargets?: Record<string, string>;
+  link: (crmToken: unknown, identity: McpIdentity, targetClientId: string) => Promise<{ connectionId: string; brokerId: string }>;
 }
 
 export function createAccountBridge(dependencies: AccountBridgeDependencies) {
@@ -30,7 +31,10 @@ export function createAccountBridge(dependencies: AccountBridgeDependencies) {
         return Response.json(await dependencies.identify(identity), { headers });
       }
       if (body.action === 'link') {
-        return Response.json(await dependencies.link(body.crmToken, identity), { headers });
+        const targetClientId = body.target === undefined ? identity.clientId :
+          typeof body.target === 'string' && Object.hasOwn(dependencies.linkTargets ?? {}, body.target) ? dependencies.linkTargets![body.target] : undefined;
+        if (!targetClientId) return Response.json({ error: 'invalid_target' }, { status: 400, headers });
+        return Response.json(await dependencies.link(body.crmToken, identity, targetClientId), { headers });
       }
       return Response.json({ error: 'invalid_action' }, { status: 400, headers });
     } catch (error) {

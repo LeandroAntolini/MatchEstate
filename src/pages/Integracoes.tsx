@@ -7,6 +7,13 @@ import { readSupabaseConfig } from '../integrations/supabase/config';
 import { finishMcpLogin, getMcpAuthClient, mcpAuthConfig } from '../lib/mcp-auth';
 import toast from 'react-hot-toast';
 
+const targets = [
+  { key: 'internal', label: 'Verificação no MatchEstate', clientId: mcpAuthConfig.clientId },
+  ...(mcpAuthConfig.geminiClientId && mcpAuthConfig.geminiResourceUrl ? [
+    { key: 'gemini', label: 'Gemini', clientId: mcpAuthConfig.geminiClientId },
+  ] : []),
+];
+
 export default function Integracoes() {
   const { user, session, loading } = useAuth();
   const location = useLocation();
@@ -17,6 +24,9 @@ export default function Integracoes() {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [accessResult, setAccessResult] = useState('');
+  const [target, setTarget] = useState(() => sessionStorage.getItem('matchestate-mcp-target') ??
+    (mcpAuthConfig.geminiClientId ? 'gemini' : 'internal'));
+  const selectedTarget = targets.find(item => item.key === target);
   const configured = !!(mcpAuthConfig.domain && mcpAuthConfig.clientId && mcpAuthConfig.audience);
   const connections = useQuery({
     queryKey: ['mcp_connections', user?.id], enabled: !!user && configured,
@@ -45,13 +55,14 @@ export default function Integracoes() {
     setBusy(true); setProblem('');
     try {
       sessionStorage.setItem('matchestate-mcp-broker', user!.id);
+      sessionStorage.setItem('matchestate-mcp-target', target);
       await getMcpAuthClient().loginWithRedirect();
     } catch { setProblem('Não foi possível abrir o login. Tente novamente.'); setBusy(false); }
   }
   async function link() {
     setBusy(true); setProblem('');
     try {
-      if (!session || sessionStorage.getItem('matchestate-mcp-broker') !== user?.id) {
+      if (!session || !selectedTarget || sessionStorage.getItem('matchestate-mcp-broker') !== user?.id) {
         throw new Error('A conta do CRM mudou. Reinicie a conexão nas integrações.');
       }
       const oauthToken = await getMcpAuthClient().getTokenSilently();
@@ -59,12 +70,13 @@ export default function Integracoes() {
       if (!crm) throw new Error('Não foi possível acessar o CRM.');
       const response = await fetch(crm.url + '/functions/v1/mcp-account', {
         method: 'POST', headers: { Authorization: 'Bearer ' + oauthToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'link', crmToken: session.access_token }),
+        body: JSON.stringify({ action: 'link', crmToken: session.access_token, target }),
       });
       if (!response.ok) throw new Error('Não foi possível vincular. Confira sua sessão e tente novamente.');
       sessionStorage.removeItem('matchestate-mcp-broker');
+      sessionStorage.removeItem('matchestate-mcp-target');
       await queryClient.invalidateQueries({ queryKey: ['mcp_connections'] });
-      toast.success('Identidade vinculada para consulta.');
+      toast.success(selectedTarget.label + ' autorizado para consulta.');
       navigate('/integracoes', { replace: true });
     } catch (error) { setProblem((error as Error).message); } finally { setBusy(false); }
   }
@@ -115,23 +127,28 @@ export default function Integracoes() {
       <section className="bg-white border rounded-2xl p-6 space-y-4">
         {isCallback ? <>
           <h2 className="font-semibold">Confirmar vínculo com o CRM</h2>
-          {identity ? <><p>Vincular a identidade {identity} à conta {user.email} para consultas autorizadas.</p>
+          {identity ? <><p>Autorizar {selectedTarget?.label ?? 'aplicativo selecionado'} com a identidade {identity} para consultar a conta {user.email}.</p>
+            <p className="text-sm text-gray-600">Permissão de consulta, válida por 30 dias. Você pode revogar a qualquer momento.</p>
             <button disabled={busy} onClick={() => void link()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">Confirmar vínculo</button></> : !problem && <p role="status">Concluindo o login...</p>}
           <Link to="/integracoes" className="block underline">Cancelar e voltar</Link>
         </> : <>
-          <p>Conecte sua identidade para autorizar consultas pelo assistente escolhido.</p>
-          <button disabled={busy} onClick={() => void start()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">Conectar identidade</button>
-          <p className="text-sm text-gray-600 break-all">Endereço MCP · {mcpAuthConfig.audience}</p>
+          <label className="block space-y-2"><span>Aplicativo que poderá consultar sua conta</span>
+            <select value={target} disabled={busy} onChange={event => setTarget(event.target.value)} className="block w-full border rounded-lg px-3 py-2">
+              {targets.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+          </label>
+          <button disabled={busy || !selectedTarget} onClick={() => void start()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">Autorizar {selectedTarget?.label ?? 'aplicativo'}</button>
+          {target === 'gemini' && <p className="text-sm text-gray-600 break-all">Endereço MCP · {mcpAuthConfig.geminiResourceUrl}</p>}
         </>}
       </section>
       <section className="space-y-3"><h2 className="font-semibold">Conexões autorizadas</h2>
-        <button disabled={busy} onClick={() => void checkAccess()} className="text-secondary underline disabled:opacity-50">Verificar acesso</button>
+        <button disabled={busy} onClick={() => void checkAccess()} className="text-secondary underline disabled:opacity-50">Verificar acesso do teste no MatchEstate</button>
         {accessResult && <p role="status">{accessResult}</p>}
         {connections.isLoading ? <p role="status">Carregando conexões...</p> : connections.error ? <p role="alert">Não foi possível carregar as conexões.</p> : !connections.data?.length ? <p>Você ainda não tem conexões autorizadas.</p> :
           connections.data.map(connection => {
             const active = !connection.revoked_at && new Date(connection.expires_at).getTime() > Date.now();
             return <div key={connection.id} className="bg-white border rounded-xl p-4 flex items-center justify-between gap-3">
-              <div><p>Consulta do CRM</p><p className="text-sm text-gray-500">{connection.revoked_at ? 'Revogada' : active ? 'Ativa até ' + new Date(connection.expires_at).toLocaleDateString('pt-BR') : 'Expirada'}</p></div>
+              <div><p>{targets.find(item => item.clientId === connection.oauth_client_id)?.label ?? 'Aplicativo de consulta'}</p><p className="text-sm text-gray-500">{connection.revoked_at ? 'Revogada' : active ? 'Ativa até ' + new Date(connection.expires_at).toLocaleDateString('pt-BR') : 'Expirada'}</p></div>
               {active && <button disabled={busy} onClick={() => void revoke(connection.id)} className="underline disabled:opacity-50">Revogar</button>}
             </div>;
           })}

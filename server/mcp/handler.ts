@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { createIdentityServer } from './server.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { McpAccessError } from './auth.js';
 import type { McpIdentity } from './auth.js';
@@ -33,19 +33,7 @@ export function createMcpHandler(config: McpConfig, dependencies: McpDependencie
         response.writeHead(405).end();
         return;
       }
-      const server = new McpServer({ name: 'matchestate', version: '0.1.0' });
-      server.registerTool('minha_conexao', {
-        description: 'Consulta o corretor autenticado, suas carteiras disponíveis e as permissões desta conexão.',
-        inputSchema: {},
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      }, async () => {
-        try {
-          const broker = await dependencies.resolveConnection(identity);
-          return { content: [{ type: 'text' as const, text: JSON.stringify(broker) }], structuredContent: { ...broker } };
-        } catch {
-          return { isError: true, content: [{ type: 'text' as const, text: 'A conexão perdeu acesso. Conecte novamente pelo MatchEstate.' }] };
-        }
-      });
+      const server = createIdentityServer(identity, dependencies.resolveConnection);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       response.on('close', () => { void server.close(); });
       await server.connect(transport);

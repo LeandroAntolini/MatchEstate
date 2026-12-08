@@ -4,6 +4,8 @@ export const mcpAuthConfig = {
   domain: import.meta.env.VITE_MCP_AUTH0_DOMAIN as string | undefined,
   clientId: import.meta.env.VITE_MCP_AUTH0_CLIENT_ID as string | undefined,
   audience: import.meta.env.VITE_MCP_RESOURCE_URL as string | undefined,
+  geminiClientId: import.meta.env.VITE_MCP_GEMINI_CLIENT_ID as string | undefined,
+  geminiResourceUrl: import.meta.env.VITE_MCP_GEMINI_RESOURCE_URL as string | undefined,
 };
 let client: Auth0Client | undefined;
 let callback: Promise<unknown> | undefined;

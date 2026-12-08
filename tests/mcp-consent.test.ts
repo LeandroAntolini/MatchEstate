@@ -27,17 +27,20 @@ test('consent uses the CRM user validated by Auth, independent of caller-supplie
 
 test('account bridge validates OAuth, blocks hostile browser origins and never leaks upstream errors', async () => {
   let linked = 0;
+  let targetClient: string | undefined;
   const handler = createAccountBridge({
     origins: ['https://crm.example'],
+    linkTargets: { gemini: 'dedicated-gemini-client' },
     verifyIdentity: async headers => {
       if (headers.authorization !== 'Bearer valid') throw new McpAccessError(401, 'invalid_token');
       return identity;
     },
     identify: async () => { throw new Error('secret database diagnostic'); },
-    link: async (token, verified) => {
+    link: async (token, verified, clientId) => {
       assert.equal(token, 'crm-token');
       assert.equal(verified.subject, identity.subject);
       linked++;
+      targetClient = clientId;
       return { connectionId: 'connection', brokerId: 'broker-one' };
     },
   });
@@ -51,6 +54,12 @@ test('account bridge validates OAuth, blocks hostile browser origins and never l
   assert.equal(linkedResult.status, 200);
   assert.equal((await linkedResult.json()).brokerId, 'broker-one');
   assert.equal(linkedResult.headers.get('access-control-allow-origin'), 'https://crm.example');
+  assert.equal(targetClient, identity.clientId);
+  assert.equal((await call({ action: 'link', crmToken: 'crm-token', target: 'gemini' })).status, 200);
+  assert.equal(targetClient, 'dedicated-gemini-client');
+  const previousLinks = linked;
+  assert.equal((await call({ action: 'link', crmToken: 'crm-token', target: 'attacker-client' })).status, 400);
+  assert.equal(linked, previousLinks);
   const failed = await call({ action: 'identify' });
   assert.equal(failed.status, 503);
   assert.deepEqual(await failed.json(), { error: 'service_unavailable' });

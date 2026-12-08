@@ -21,6 +21,7 @@ const handler = createAccountBridge({
   ],
   verifyIdentity: createIdentityVerifier(config),
   identify: createConnectionResolver(database),
-  link: (crmToken, identity) => linkBrokerIdentity(database, crmToken, identity),
+  linkTargets: { internal: 'nwv7SMkyerG34rOnBmreqIfJtSju1QBD', gemini: 'tpc_9akpomxXxKkLm7V6qGrBWX' },
+  link: (crmToken, identity, targetClientId) => linkBrokerIdentity(database, crmToken, identity, targetClientId),
 });
 Deno.serve(handler);
