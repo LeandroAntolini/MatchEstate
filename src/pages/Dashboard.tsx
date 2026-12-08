@@ -103,18 +103,18 @@ export default function Dashboard() {
   const cards = [
     ...(isPartner ? [] : [{
       label: 'Clientes sem retorno', value: indicators.data.clientsWithoutReturn!,
-      detail: 'Sem próxima ação futura', path: '/clientes', icon: Users, color: 'text-amber-700', bg: 'bg-amber-50',
+      detail: 'Sem próxima ação futura', path: '/clientes?aba=sem-retorno', icon: Users, color: 'text-amber-700', bg: 'bg-amber-50',
     }, {
       label: 'Visitas agendadas', value: indicators.data.scheduledVisits!,
       detail: 'Inclui visitas pendentes de resultado', path: '/meu-dia', icon: CalendarCheck, color: 'text-blue-700', bg: 'bg-blue-50',
     }]),
     {
       label: 'Propostas abertas', value: indicators.data.openProposals,
-      detail: 'Da proposta enviada à finalização', path: '/clientes', icon: FileText, color: 'text-violet-700', bg: 'bg-violet-50',
+      detail: 'Da proposta enviada à finalização', path: '/clientes?aba=propostas', icon: FileText, color: 'text-violet-700', bg: 'bg-violet-50',
     },
     {
       label: 'Vendas concluídas', value: indicators.data.completedSales,
-      detail: 'Clientes com venda concluída', path: '/clientes', icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-50',
+      detail: 'Clientes com venda concluída', path: '/clientes?aba=vendas', icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-50',
     },
   ];
 
