@@ -17,7 +17,7 @@ const database = createClient(supabaseUrl, serviceKey, { auth: { persistSession:
 function cors(origin: string | null) {
   const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' });
   if (origin && allowedOrigins.has(origin)) headers.set('Access-Control-Allow-Origin', origin);
-  headers.set('Access-Control-Allow-Headers', 'authorization, content-type');
+  headers.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info, x-supabase-api-version');
   headers.set('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
   return headers;
 }
