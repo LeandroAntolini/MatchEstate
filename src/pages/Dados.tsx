@@ -48,29 +48,32 @@ export default function Dados() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {([
-          { type: 'clientes' as const, title: 'Exportar Clientes', color: 'emerald' },
-          { type: 'imoveis' as const, title: 'Exportar Imóveis', color: 'indigo' }
-        ]).map(({ type, title, color }) => (
-          <div key={type} className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 bg-${color}-50 rounded-2xl flex items-center justify-center text-${color}-600`}>
-                <FileSpreadsheet size={24} />
+          { type: 'clientes' as const, title: 'Exportar Clientes' },
+          { type: 'imoveis' as const, title: 'Exportar Imóveis' }
+        ]).map(({ type, title }) => {
+          const clientStyle = type === 'clientes';
+          return (
+            <div key={type} className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${clientStyle ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'}`}>
+                  <FileSpreadsheet size={24} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-900">{title}</h3>
+                  <p className="text-xs text-gray-500">Baixar arquivo CSV</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-gray-900">{title}</h3>
-                <p className="text-xs text-gray-500">Baixar arquivo CSV</p>
-              </div>
+              <button
+                onClick={() => handleExport(type)}
+                disabled={isExporting !== null}
+                aria-label={title}
+                className={`p-3 bg-gray-50 text-gray-400 rounded-xl transition-all disabled:opacity-50 ${clientStyle ? 'hover:text-emerald-600 hover:bg-emerald-50' : 'hover:text-indigo-600 hover:bg-indigo-50'}`}
+              >
+                {isExporting === type ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
+              </button>
             </div>
-            <button
-              onClick={() => handleExport(type)}
-              disabled={isExporting !== null}
-              aria-label={title}
-              className={`p-3 bg-gray-50 text-gray-400 hover:text-${color}-600 hover:bg-${color}-50 rounded-xl transition-all disabled:opacity-50`}
-            >
-              {isExporting === type ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
-            </button>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <section className="bg-amber-50 rounded-3xl border border-amber-100 p-6 flex gap-4" aria-labelledby="import-status">
