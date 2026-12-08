@@ -186,7 +186,7 @@ Deno.serve(async (request: Request) => {
   const origin = request.headers.get('origin');
   const headers = cors(origin);
   if (origin && !allowedOrigins.has(origin)) return new Response(null, { status: 403, headers });
-  if (request.method === 'OPTIONS') return new Response('ok', { status: 204, headers });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method === 'GET') return callback(request);
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, headers);
   if (!clientId || !clientSecret || !encryptionKey || !appOrigin || !allowedOrigins.size) return json({ error: 'calendar_not_configured' }, 503, headers);
