@@ -28,7 +28,8 @@ import {
   ChevronRight,
   ClipboardList,
   Building2,
-  ExternalLink
+  ExternalLink,
+  Copy
 } from 'lucide-react';
 import { cn, formatCurrency, formatDate } from '../lib/utils';
 import { useAuth } from '../components/AuthProvider';
@@ -46,6 +47,7 @@ export default function ImovelDetalhes() {
   const broker = useAppStore(state => state.user);
   const [activePhoto, setActivePhoto] = useState<string>('');
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [createdShare, setCreatedShare] = useState<{ id: string; url: string; expiresAt: string } | null>(null);
 
   // Busca os dados do imóvel
   const { data: property, isLoading, error } = useQuery({
@@ -106,6 +108,61 @@ export default function ImovelDetalhes() {
     enabled: !!property?.construtora_id,
   });
 
+  const { data: propertyShares = [] } = useQuery({
+    queryKey: ['property_public_shares', id, user?.id],
+    queryFn: async () => {
+      if (!id || !user?.id) return [];
+      const { data, error } = await supabase.from('property_public_shares')
+        .select('id,created_at,expires_at,revoked_at')
+        .eq('property_id', id)
+        .eq('created_by', user.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!id && !!user?.id,
+  });
+
+  const createPublicShare = useMutation({
+    mutationFn: async () => {
+      if (!property?.id) throw new Error('Imóvel indisponível.');
+      const { data, error } = await supabase.functions.invoke('create-property-share', { body: { propertyId: property.id } });
+      if (error) throw new Error(error.message || 'Não foi possível criar o link.');
+      if (!data?.token || !data?.share?.id || !data?.share?.expires_at) throw new Error('Resposta inválida ao criar o link.');
+      return data;
+    },
+    onSuccess: async (data) => {
+      setCreatedShare({
+        id: data.share.id,
+        url: `${window.location.origin}/imovel-compartilhado/${data.token}`,
+        expiresAt: data.share.expires_at,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['property_public_shares', id, user?.id] });
+      toast.success('Link criado. Ele expira em 30 dias.');
+    },
+    onError: (error: Error) => toast.error(error.message || 'Não foi possível criar o link.'),
+  });
+
+  const revokePublicShare = useMutation({
+    mutationFn: async (shareId: string) => {
+      const { data, error } = await supabase.from('property_public_shares')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('id', shareId)
+        .eq('created_by', user?.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Este link não está disponível para revogação.');
+      return shareId;
+    },
+    onSuccess: async (shareId) => {
+      if (createdShare?.id === shareId) setCreatedShare(null);
+      await queryClient.invalidateQueries({ queryKey: ['property_public_shares', id, user?.id] });
+      toast.success('Link revogado. Novas visitas serão bloqueadas.');
+    },
+    onError: (error: Error) => toast.error(error.message || 'Não foi possível revogar o link.'),
+  });
+
   // Define a foto principal ativa após o carregamento
   React.useEffect(() => {
     if (property) {
@@ -116,6 +173,16 @@ export default function ImovelDetalhes() {
   const handleShare = async () => {
     try { await navigator.clipboard.writeText(propertyPresentation(property)); toast.success('Apresentação copiada. Cole na conversa com o cliente.'); }
     catch { toast.error('Não foi possível copiar. Confira a permissão de área de transferência do navegador.'); }
+  };
+
+  const handleCopyPublicLink = async () => {
+    if (!createdShare) return;
+    try {
+      await navigator.clipboard.writeText(createdShare.url);
+      toast.success('Link copiado.');
+    } catch {
+      toast.error('Não foi possível copiar o link.');
+    }
   };
 
   if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-secondary" size={32} /></div>;
@@ -132,6 +199,11 @@ export default function ImovelDetalhes() {
   }
 
   const isOwner = property.corretor_id === user?.id;
+  const canManageAgencyProperty = ['Dono', 'Colaborador'].includes(broker?.role ?? '');
+  const canCreatePublicShare = property.status === 'Disponível' && (
+    (isOwner && (property.visibilidade === 'Privado' || canManageAgencyProperty))
+    || (property.visibilidade === 'Agencia' && canManageAgencyProperty)
+  );
   const confirmation = availabilityConfirmation(property.availability_confirmed_at);
   const confirmationDate = availabilityConfirmationDate(property.availability_confirmed_at);
   const canConfirmAvailability = property.status !== 'Inativo' && (
@@ -243,6 +315,75 @@ export default function ImovelDetalhes() {
           )}
         </div>
       </div>
+
+      {canCreatePublicShare && (
+        <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="font-bold text-gray-900">Compartilhar com cliente</h2>
+              <p className="mt-1 max-w-2xl text-xs text-gray-500">
+                Gera uma página com resumo e fotos, sem endereço exato. O link vale por 30 dias. Revogar bloqueia novos acessos; fotos de páginas já abertas podem continuar acessíveis por até 1 hora.
+              </p>
+            </div>
+            <button
+              onClick={() => createPublicShare.mutate()}
+              disabled={createPublicShare.isPending}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-xs font-bold text-white hover:bg-secondary/90 disabled:opacity-50"
+            >
+              {createPublicShare.isPending ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}
+              Criar link público
+            </button>
+          </div>
+
+          {createdShare && (
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-3">
+              <p className="text-xs font-bold text-emerald-800">Link pronto · válido até {new Date(createdShare.expiresAt).toLocaleDateString('pt-BR')}</p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input readOnly value={createdShare.url} aria-label="Link público do imóvel" className="min-w-0 flex-1 rounded-xl border border-emerald-100 bg-white px-3 py-2 text-xs text-gray-700" />
+                <button onClick={handleCopyPublicLink} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:bg-emerald-100">
+                  <Copy size={14} /> Copiar
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Olá! Separei este imóvel para você: ${property.titulo} — ${createdShare.url}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  <Phone size={14} /> Abrir WhatsApp
+                </a>
+              </div>
+              <p className="text-[11px] text-emerald-800">O WhatsApp abre com um rascunho. A mensagem só é enviada se você confirmar no próprio WhatsApp.</p>
+            </div>
+          )}
+
+          {propertyShares.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-gray-600">Links criados por você</p>
+              {propertyShares.map((share: any) => {
+                const expired = new Date(share.expires_at).getTime() <= Date.now();
+                const active = !share.revoked_at && !expired;
+                return (
+                  <div key={share.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 px-4 py-3">
+                    <div>
+                      <p className="text-xs font-semibold text-gray-800">{active ? 'Ativo' : share.revoked_at ? 'Revogado' : 'Expirado'}</p>
+                      <p className="text-[11px] text-gray-500">Validade: {new Date(share.expires_at).toLocaleDateString('pt-BR')}</p>
+                    </div>
+                    {active && (
+                      <button
+                        onClick={() => revokePublicShare.mutate(share.id)}
+                        disabled={revokePublicShare.isPending}
+                        className="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        Revogar
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Fotos (Esquerda) */}
@@ -602,3 +743,4 @@ export default function ImovelDetalhes() {
     </div>
   );
 }
+
