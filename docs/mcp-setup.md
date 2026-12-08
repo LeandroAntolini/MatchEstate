@@ -16,6 +16,8 @@ A migração `mcp_connections` está no repositório e deve ser aplicada em homo
 - Audience aprovada pelo usuário `https://matchestate-delta.vercel.app/api/mcp`.
 - Perfil RFC 9068 com assinatura RS256 e escopo `crm:read`.
 - Acesso delegado configurado por aplicativo, acesso machine-to-machine desabilitado.
+- Aplicativo first-party SPA criado: `MatchEstate — Integrações`, Client ID público `nwv7SMkyerG34rOnBmreqIfJtSju1QBD`.
+- O usuário aprovou a criação e a concessão delegada `crm:read`. A tela API Access confirmou 1/1 permissão concedida para essa API. Callbacks, vínculo com o corretor e teste por IA seguem pendentes.
 
 ## Configuração de servidor
 
@@ -35,7 +37,7 @@ O resource identifica a API. Ao escolher o endpoint de homologação, ajustar au
 
 ## Pendências para concluir a etapa 1
 
-1. Registrar aplicativo OAuth apropriado ao primeiro host e as URLs de retorno reais. Preferir registro manual e lista explícita de aplicativos no piloto. Confirmar PKCE S256 e compatibilidade do parâmetro resource com a audience Auth0.
+1. O aplicativo first-party de integrações já existe. Registrar separadamente o cliente apropriado ao primeiro host de IA e configurar as URLs de retorno reais de cada cliente. Preferir registro manual e lista explícita de aplicativos no piloto. Confirmar PKCE S256 e compatibilidade do parâmetro resource com a audience Auth0.
 2. Criar fluxo de consentimento com vínculo de uso único entre a identidade OAuth, o aplicativo e o corretor autenticado. Criar a sessão delegada do Supabase conforme o plano, com renovação, armazenamento cifrado e revogação. Não copiar a sessão do navegador para conceder acesso permanente.
 3. Mostrar e revogar as conexões em Configurações. Tratar expiração e reconexão.
 4. Configurar homologação, aplicar a migração e validar o fluxo real em uma IA. Os testes com o cliente oficial MCP e identidades assinadas fictícias não comprovam a conexão com ChatGPT, Gemini ou Muse.
