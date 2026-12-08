@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareSimpleClient, whatsappUrl, propertyPresentation } from '../src/lib/simple-client';
-import { useMatchCalculator } from '../src/hooks/useMatchCalculator';
+import { calculateMatchScore } from '../src/hooks/useMatchCalculator';
 test('short registration requires contact only and does not invent preferences',()=>{
   const client=prepareSimpleClient({nome:' Ana ',telefone:'(27) 99999-1234',email:'',tipo:'',finalidade:'',orcamento:'',cidade:'',bairros:'',origem:'Direto',visibilidade:'Privado'});
   assert.equal(client.nome,'Ana');
@@ -10,7 +10,7 @@ test('short registration requires contact only and does not invent preferences',
   assert.equal(client.perfil_interesse.quartosMin,0);
   assert.equal(client.perfil_interesse.orcamentoMax,0);
   assert.equal(client.perfil_interesse.cidade,'');
-  assert.equal(useMatchCalculator().calculateMatchScore(client,{id:'x',bairro:'',cidade:'',quartos:2,area_util:60,caracteristicas:[]}).total,0);
+  assert.equal(calculateMatchScore(client,{id:'x',bairro:'',cidade:'',quartos:2,area_util:60,caracteristicas:[]}).total,0);
   assert.throws(()=>prepareSimpleClient({nome:' ',telefone:'123'} as any),/nome/i);
 });
 test('WhatsApp links normalize local, country-prefixed and international numbers safely',()=>{
