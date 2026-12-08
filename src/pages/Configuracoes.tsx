@@ -115,6 +115,7 @@ export default function Configuracoes() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Configurações</h1>
           <p className="text-gray-500 text-sm">Personalize seu perfil e vínculos profissionais.</p>
+            <Link to="/integracoes" className="inline-block mt-3 text-secondary underline">Assistentes de IA e integrações</Link>
         </div>
         <button 
           onClick={() => saveMutation.mutate()} 

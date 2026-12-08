@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './components/AuthProvider';
@@ -20,22 +20,19 @@ import Matches from './pages/Matches';
 import Dados from './pages/Dados';
 import Login from './pages/Login';
 import Configuracoes from './pages/Configuracoes';
+import Integracoes from './pages/Integracoes';
 import Notificacoes from './pages/Notificacoes';
 import Agencias from './pages/Agencias';
 import Construtoras from './pages/Construtoras';
 import NovoImovel from './pages/NovoImovel';
 import EditarImovel from './pages/EditarImovel';
 import React from 'react';
-import { useAppStore } from './store';
 import toast from 'react-hot-toast';
 
 const queryClient = new QueryClient();
 
 function ProtectedRoute() {
   const { session, loading, error, refreshProfile, signOut } = useAuth();
-  const broker = useAppStore(state => state.user);
-  const location = useLocation();
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -58,15 +55,12 @@ function ProtectedRoute() {
     </main>;
   }
 
-  if (!broker?.agencyId && location.pathname === '/') {
-    return <Navigate to="/imobiliarias" replace />;
-  }
-
   return <Outlet />;
 }
 
 const router = createBrowserRouter(createRoutesFromElements(<>
             <Route path="/login" element={<Login />} />
+            <Route path="/integracoes/auth0/callback" element={<Integracoes />} />
             
             {/* Rota Pública da Landing Page */}
 
@@ -92,6 +86,7 @@ const router = createBrowserRouter(createRoutesFromElements(<>
                 <Route path="corretores" element={<Navigate to="/imobiliarias" replace />} />
                 <Route path="dados" element={<Dados />} />
                 <Route path="configuracoes" element={<Configuracoes />} />
+                <Route path="integracoes" element={<Integracoes />} />
                 <Route path="notificacoes" element={<Notificacoes />} />
                 <Route path="imobiliarias" element={<Agencias />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
@@ -108,4 +103,5 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+
 

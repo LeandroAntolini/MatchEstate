@@ -418,3 +418,12 @@ verify_jwt = true
 
 [functions.resolve-property-share]
 verify_jwt = false
+
+[functions.mcp-account]
+verify_jwt = false
+
+[functions.mcp]
+verify_jwt = false
+
+[functions.google-calendar]
+verify_jwt = false

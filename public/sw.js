@@ -8,6 +8,8 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Pass-through padrão para satisfazer os critérios do PWA sem criar cache que possa travar código novo
+  // Authentication and API calls use the browser's native network path.
+  // A pass-through worker only handles same-origin static GET requests.
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(fetch(event.request));
 });
