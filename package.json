@@ -12,6 +12,7 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@auth0/auth0-spa-js": "2.31.0",
     "@hookform/resolvers": "^5.2.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@supabase/supabase-js": "^2.103.0",

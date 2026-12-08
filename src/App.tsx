@@ -20,6 +20,7 @@ import Matches from './pages/Matches';
 import Dados from './pages/Dados';
 import Login from './pages/Login';
 import Configuracoes from './pages/Configuracoes';
+import Integracoes from './pages/Integracoes';
 import Notificacoes from './pages/Notificacoes';
 import Agencias from './pages/Agencias';
 import Construtoras from './pages/Construtoras';
@@ -67,6 +68,7 @@ function ProtectedRoute() {
 
 const router = createBrowserRouter(createRoutesFromElements(<>
             <Route path="/login" element={<Login />} />
+            <Route path="/integracoes/auth0/callback" element={<Integracoes />} />
             
             {/* Rota Pública da Landing Page */}
 
@@ -92,6 +94,7 @@ const router = createBrowserRouter(createRoutesFromElements(<>
                 <Route path="corretores" element={<Navigate to="/imobiliarias" replace />} />
                 <Route path="dados" element={<Dados />} />
                 <Route path="configuracoes" element={<Configuracoes />} />
+                <Route path="integracoes" element={<Integracoes />} />
                 <Route path="notificacoes" element={<Notificacoes />} />
                 <Route path="imobiliarias" element={<Agencias />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

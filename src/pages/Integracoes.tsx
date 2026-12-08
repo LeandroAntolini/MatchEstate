@@ -1,0 +1,111 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../components/AuthProvider';
+import { supabase } from '../integrations/supabase/client';
+import { readSupabaseConfig } from '../integrations/supabase/config';
+import { finishMcpLogin, getMcpAuthClient, mcpAuthConfig } from '../lib/mcp-auth';
+import toast from 'react-hot-toast';
+
+export default function Integracoes() {
+  const { user, session, loading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const isCallback = location.pathname === '/integracoes/auth0/callback';
+  const [identity, setIdentity] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const configured = !!(mcpAuthConfig.domain && mcpAuthConfig.clientId && mcpAuthConfig.audience);
+  const connections = useQuery({
+    queryKey: ['mcp_connections', user?.id], enabled: !!user && configured,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('mcp_connections')
+        .select('id,created_at,expires_at,revoked_at,oauth_client_id').eq('broker_id', user!.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  useEffect(() => {
+    if (!isCallback || !configured) return;
+    let active = true;
+    void finishMcpLogin().then(async () => {
+      const profile = await getMcpAuthClient().getUser();
+      if (active) {
+        setIdentity(profile?.name ?? profile?.sub ?? 'Identidade autenticada');
+        window.history.replaceState(null, '', '/integracoes/auth0/callback');
+      }
+    }).catch(() => { if (active) setProblem('O login expirou ou foi cancelado. Volte às integrações para tentar novamente.'); });
+    return () => { active = false; };
+  }, [isCallback, configured]);
+
+  async function start() {
+    setBusy(true); setProblem('');
+    try {
+      sessionStorage.setItem('matchestate-mcp-broker', user!.id);
+      await getMcpAuthClient().loginWithRedirect();
+    } catch { setProblem('Não foi possível abrir o login. Tente novamente.'); setBusy(false); }
+  }
+  async function link() {
+    setBusy(true); setProblem('');
+    try {
+      if (!session || sessionStorage.getItem('matchestate-mcp-broker') !== user?.id) {
+        throw new Error('A conta do CRM mudou. Reinicie a conexão nas integrações.');
+      }
+      const oauthToken = await getMcpAuthClient().getTokenSilently();
+      const crm = readSupabaseConfig(import.meta.env).config;
+      if (!crm) throw new Error('Não foi possível acessar o CRM.');
+      const response = await fetch(crm.url + '/functions/v1/mcp-account', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + oauthToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'link', crmToken: session.access_token }),
+      });
+      if (!response.ok) throw new Error('Não foi possível vincular. Confira sua sessão e tente novamente.');
+      sessionStorage.removeItem('matchestate-mcp-broker');
+      await queryClient.invalidateQueries({ queryKey: ['mcp_connections'] });
+      toast.success('Identidade vinculada para consulta.');
+      navigate('/integracoes', { replace: true });
+    } catch (error) { setProblem((error as Error).message); } finally { setBusy(false); }
+  }
+  async function revoke(id: string) {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.from('mcp_connections').update({ revoked_at: new Date().toISOString() })
+        .eq('id', id).eq('broker_id', user!.id).select('id').maybeSingle();
+      if (error || !data) throw new Error();
+      await queryClient.invalidateQueries({ queryKey: ['mcp_connections'] });
+      toast.success('Conexão revogada.');
+    } catch { setProblem('Não foi possível revogar. Atualize e tente novamente.'); } finally { setBusy(false); }
+  }
+  if (loading) return <p role="status" className="p-8">Carregando sua conta...</p>;
+  if (!user) return <main className="p-8 space-y-4"><p>Entre na sua conta do CRM e reinicie a conexão nas integrações.</p><Link to="/login" className="underline">Entrar no MatchEstate</Link></main>;
+  return <main className="max-w-3xl mx-auto p-6 space-y-6">
+    <Link to="/configuracoes" className="text-secondary underline">Voltar às configurações</Link>
+    <h1 className="text-2xl font-bold">Assistentes de IA</h1>
+    {!configured ? <p role="status">A conexão com assistentes está sendo configurada.</p> : <>
+      <section className="bg-white border rounded-2xl p-6 space-y-4">
+        {isCallback ? <>
+          <h2 className="font-semibold">Confirmar vínculo com o CRM</h2>
+          {identity ? <><p>Vincular a identidade {identity} à conta {user.email} para consultas autorizadas.</p>
+            <button disabled={busy} onClick={() => void link()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">Confirmar vínculo</button></> : !problem && <p role="status">Concluindo o login...</p>}
+          <Link to="/integracoes" className="block underline">Cancelar e voltar</Link>
+        </> : <>
+          <p>Conecte sua identidade para autorizar consultas pelo assistente escolhido.</p>
+          <button disabled={busy} onClick={() => void start()} className="bg-secondary text-white rounded-lg px-4 py-2 disabled:opacity-50">Conectar identidade</button>
+          <p className="text-sm text-gray-600 break-all">Endereço MCP · {mcpAuthConfig.audience}</p>
+        </>}
+      </section>
+      <section className="space-y-3"><h2 className="font-semibold">Conexões autorizadas</h2>
+        {connections.isLoading ? <p role="status">Carregando conexões...</p> : connections.error ? <p role="alert">Não foi possível carregar as conexões.</p> : !connections.data?.length ? <p>Você ainda não tem conexões autorizadas.</p> :
+          connections.data.map(connection => {
+            const active = !connection.revoked_at && new Date(connection.expires_at).getTime() > Date.now();
+            return <div key={connection.id} className="bg-white border rounded-xl p-4 flex items-center justify-between gap-3">
+              <div><p>Consulta do CRM</p><p className="text-sm text-gray-500">{connection.revoked_at ? 'Revogada' : active ? 'Ativa até ' + new Date(connection.expires_at).toLocaleDateString('pt-BR') : 'Expirada'}</p></div>
+              {active && <button disabled={busy} onClick={() => void revoke(connection.id)} className="underline disabled:opacity-50">Revogar</button>}
+            </div>;
+          })}
+      </section>
+    </>}
+    {problem && <p role="alert" className="text-red-700">{problem}</p>}
+  </main>;
+}

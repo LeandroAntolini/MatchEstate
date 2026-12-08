@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { McpAccessError } from './auth.js';
 import type { McpIdentity } from './auth.js';
@@ -10,7 +9,6 @@ export interface BrokerConnection {
   portfolios: string[];
   permissions: ['crm:read'];
 }
-
 // Lookup runs for every tool call. Tokens alone never establish a CRM identity.
 export function createConnectionResolver(database: SupabaseClient) {
   return async (identity: McpIdentity): Promise<BrokerConnection> => {
@@ -43,10 +41,3 @@ export function createConnectionResolver(database: SupabaseClient) {
   };
 }
 
-export function connectionResolverFromEnv(env: NodeJS.ProcessEnv) {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
-  const database = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  return createConnectionResolver(database);
-}

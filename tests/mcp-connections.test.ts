@@ -43,3 +43,16 @@ test('browser cannot forge identity bindings, change permissions or read OAuth s
   try { await assert.rejects(db.query('select id from public.mcp_connections'), /permission denied/); }
   finally { await db.exec('reset role'); }
 });
+
+test('service-only consent is retry-safe and cannot move an identity between brokers', async () => {
+  const sql = "select public.link_mcp_identity($1,'https://identity.example/','consented','web-app') as id";
+  await assert.rejects(asBroker(brokerA,
+    "select public.link_mcp_identity('" + brokerA + "','https://identity.example/','forged','web-app')"), /permission denied/);
+  await db.exec('set role service_role');
+  try {
+    const first = await db.query<{ id: string }>(sql, [brokerA]);
+    const retry = await db.query<{ id: string }>(sql, [brokerA]);
+    assert.equal(first.rows[0].id, retry.rows[0].id);
+    await assert.rejects(db.query(sql, [brokerB]), /já está vinculada/);
+  } finally { await db.exec('reset role'); }
+});
