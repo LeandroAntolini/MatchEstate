@@ -13,8 +13,9 @@ Escopo confirmado: [docs/escopo.md](docs/escopo.md).
 Publicação piloto para validação, ainda sem clientes reais. Não equivale a uma
 liberação completa para operação. O projeto da Vercel está conectado ao
 repositório [LeandroAntolini/MatchEstate](https://github.com/LeandroAntolini/MatchEstate).
-O envio inicial para `main` foi concluído; ainda falta confirmar se um novo push
-aciona o deploy automático.
+Os pushes para `main` acionam deploy automático de produção. O commit `1cc7c71`
+foi publicado com sucesso; o endereço da aplicação permanece
+https://matchestate-delta.vercel.app.
 
 ## O que está implementado
 
@@ -126,7 +127,7 @@ A publicação usa o grafo real de imports, coletado por scripts/deployment-mani
 Não envia .env, docs, testes, dumps nem SQL legados. O build remoto usa Node 22 e npm.
 O repositório GitHub foi criado a partir deste checkout. `.env.local`, dependências,
 builds, logs e capturas locais permanecem ignorados. O primeiro envio está na branch
-`main`; a confirmação de um deploy automático da Vercel segue pendente.
+`main`; o deploy automático da Vercel foi confirmado no projeto novo.
 
 ## Verificações
 
