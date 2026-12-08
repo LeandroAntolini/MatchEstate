@@ -48,7 +48,7 @@ export default function Matches() {
   const { data: clients = [], isLoading: loadingClients } = useQuery({
     queryKey: ['matches_clients_all'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('clients').select('*').neq('status', 'Inativo');
+      const { data, error } = await supabase.from('clients').select('*').neq('status', 'Inativo').eq('permitir_match', true);
       if (error) throw error;
       return data || [];
     }
@@ -58,7 +58,7 @@ export default function Matches() {
   const { data: properties = [], isLoading: loadingProperties } = useQuery({
     queryKey: ['matches_properties_all'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('properties').select('*').eq('status', 'Disponível');
+      const { data, error } = await supabase.from('properties').select('*').eq('status', 'Disponível').eq('permitir_match', true);
       if (error) throw error;
       return data || [];
     }
@@ -82,7 +82,7 @@ export default function Matches() {
       if (existing) {
         const { error } = await supabase
           .from('matches')
-          .update({ status })
+          .update({ status, score })
           .eq('id', existing.id);
         if (error) throw error;
       } else {
@@ -119,7 +119,7 @@ export default function Matches() {
           if (canSeeClient && canSeeProperty) {
             const result = calculateMatchScore(client, property);
             const persisted = persistedMatches.find(m => m.client_id === client.id && m.property_id === property.id);
-            const score = persisted?.score !== undefined ? persisted.score : result.total;
+            const score = result.total;
             const status = persisted?.status || 'Novo';
 
             if (score >= minScore) {
