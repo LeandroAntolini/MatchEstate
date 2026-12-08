@@ -100,6 +100,18 @@ export function Sidebar() {
     },
     enabled: !!user?.id
   });
+  const { data: pendingJoinRequests = 0 } = useQuery({
+    queryKey: ['agency_join_requests', 'count', user?.id, user?.agencyId],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('agency_join_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'Pendente');
+      if (error) throw error;
+      return count || 0;
+    },
+    enabled: !!user?.id && user.role === 'Dono'
+  });
 
   const navItems = [
     { icon: CalendarCheck, label: 'Meu dia', path: '/' },
@@ -107,7 +119,7 @@ export function Sidebar() {
     { icon: Users, label: 'Clientes', path: '/clientes' },
     { icon: Building2, label: 'Imóveis', path: '/imoveis' },
     { icon: Zap, label: 'Matches', path: '/matches', badge: matchCount },
-    { icon: Building, label: 'Minha imobiliária', path: '/imobiliarias', badge: pendingAgencyRequests },
+    { icon: Building, label: 'Minha imobiliária', path: '/imobiliarias', badge: pendingAgencyRequests + pendingJoinRequests },
     { icon: Landmark, label: 'Construtoras', path: '/construtoras' },
     { icon: Database, label: 'Central de Dados', path: '/dados' },
     { icon: Settings, label: 'Configurações', path: '/configuracoes' },
