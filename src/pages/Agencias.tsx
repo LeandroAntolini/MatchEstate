@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, Users, Loader2, Mail, Search } from 'lucide-react';
+import { Building2, Users, Loader2, Mail, Search, MessageCircle } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { supabase } from '../integrations/supabase/client';
@@ -9,6 +9,13 @@ import { useAppStore } from '../store';
 const inputClass = 'w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-secondary';
 const buttonClass = 'px-4 py-2 rounded-lg bg-secondary text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed';
 const roleLabels = { Dono: 'Proprietária', Colaborador: 'Colaboradora', Parceiro: 'Parceira' };
+
+function getWhatsappNumber(value?: string | null) {
+  const raw = value?.trim() || '';
+  const digits = raw.replace(/\D/g, '');
+  const number = raw.startsWith('+') ? digits : [10, 11].includes(digits.length) ? `55${digits}` : digits;
+  return /^\d{10,15}$/.test(number) ? number : null;
+}
 
 export default function Agencias() {
   const { user, refreshProfile } = useAuth();
@@ -199,12 +206,42 @@ export default function Agencias() {
         {membersQuery.isLoading && <p role="status">Carregando equipe...</p>}
         {membersQuery.error && <p role="alert">Não foi possível carregar a equipe. <button className="underline" onClick={() => void membersQuery.refetch()}>Tentar novamente</button></p>}
         <ul className="divide-y divide-gray-100">
-          {(membersQuery.data ?? []).map((member: any) => <li key={member.user_id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-            <div><p className="font-medium">{member.profiles?.full_name || 'Integrante'}{member.user_id === user.id ? ' (você)' : ''}</p><p className="text-sm text-gray-600">{roleLabels[member.role]}</p></div>
-            {isOwner && member.role !== 'Dono' && <button className="text-red-700 px-3 py-2 border border-red-200 rounded-lg disabled:opacity-50" disabled={pending} onClick={() => {
-              if (window.confirm('Remover este vínculo e revogar o acesso à imobiliária?')) action.mutate({ rpc: 'remove_agency_member', args: { p_agency_id: agency.id, p_user_id: member.user_id } });
-            }}>Remover vínculo</button>}
-          </li>)}
+          {(membersQuery.data ?? []).map((member: any) => {
+            const name = member.profiles?.full_name || 'Integrante';
+            const whatsappNumber = getWhatsappNumber(member.profiles?.telefone);
+            return <li key={member.user_id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium">{name}{member.user_id === user.id ? ' (você)' : ''}</p>
+                  {member.user_id !== user.id && (whatsappNumber ? (
+                    <a
+                      href={`https://wa.me/${whatsappNumber}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Conversar com ${name} pelo WhatsApp`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-green-50 px-2.5 py-1 text-sm font-medium text-green-700 transition-colors hover:bg-green-100"
+                    >
+                      <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      title="Telefone não cadastrado ou inválido"
+                      aria-label={`WhatsApp indisponível para ${name}: telefone não cadastrado ou inválido`}
+                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-sm font-medium text-gray-400"
+                    >
+                      <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm text-gray-600">{roleLabels[member.role]}</p>
+              </div>
+              {isOwner && member.role !== 'Dono' && <button className="text-red-700 px-3 py-2 border border-red-200 rounded-lg disabled:opacity-50" disabled={pending} onClick={() => {
+                if (window.confirm('Remover este vínculo e revogar o acesso à imobiliária?')) action.mutate({ rpc: 'remove_agency_member', args: { p_agency_id: agency.id, p_user_id: member.user_id } });
+              }}>Remover vínculo</button>}
+            </li>;
+          })}
         </ul>
         {!isOwner && <button className="text-red-700 px-3 py-2 border border-red-200 rounded-lg disabled:opacity-50" disabled={pending} onClick={() => {
           if (window.confirm('Encerrar seu vínculo com esta imobiliária?')) action.mutate({ rpc: 'remove_agency_member', args: { p_agency_id: agency.id, p_user_id: user.id } });

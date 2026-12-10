@@ -330,11 +330,6 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-4 shrink-0">
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-accent/10 text-accent rounded-full">
-          <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-          <span className="text-xs font-medium">Disponível</span>
-        </div>
-
         <button 
           onClick={() => navigate('/notificacoes')}
           className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
