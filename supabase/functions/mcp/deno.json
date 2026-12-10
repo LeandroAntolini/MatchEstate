@@ -4,13 +4,7 @@
     "zod": "npm:zod@4.3.6",
     "@modelcontextprotocol/sdk/server/mcp.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/mcp.js",
     "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/webStandardStreamableHttp.js",
-    "jose": "npm:jose@6.3.1",
-    "../../../server/mcp/auth.js": "../../../server/mcp/auth.ts",
-    "../../../server/mcp/config.js": "../../../server/mcp/config.ts",
-    "../../../server/mcp/connection.js": "../../../server/mcp/connection.ts",
-    "../../../server/mcp/server.js": "../../../server/mcp/server.ts",
-    "../../../server/mcp/handler.js": "../../../server/mcp/handler.ts",
-    "../../../server/mcp/data.js": "../../../server/mcp/data.ts",
-    "../../../server/mcp/matching.js": "../../../server/mcp/matching.ts"
+    "jose": "npm:jose@6.3.1"
   }
 }
+
