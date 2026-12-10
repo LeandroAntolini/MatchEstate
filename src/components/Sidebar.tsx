@@ -199,42 +199,44 @@ export function Sidebar() {
         <div className="shrink-0 pb-3">
           <div className="border-t border-white/10 pt-2">
             {isSidebarOpen && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/40">Visualização</p>}
-            <button
-              type="button"
-              aria-pressed={globalViewMode === 'meu'}
-              aria-label={!isSidebarOpen ? 'Meus' : undefined}
-              title={!isSidebarOpen ? 'Meus' : undefined}
-              onClick={() => {
-                setGlobalViewMode('meu');
-                if (window.innerWidth < 1024) setSidebarOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group relative text-left",
-                globalViewMode === 'meu' ? "bg-secondary text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
-                !isSidebarOpen && "lg:justify-center"
-              )}
-            >
-              <Lock size={20} className={cn("shrink-0", isSidebarOpen ? "" : "mx-auto")} />
-              {isSidebarOpen && <span className="flex-1 font-medium">Meus</span>}
-            </button>
-            <button
-              type="button"
-              aria-pressed={globalViewMode === 'agencia'}
-              aria-label={!isSidebarOpen ? 'Agência' : undefined}
-              title={!isSidebarOpen ? 'Agência' : undefined}
-              onClick={() => {
-                setGlobalViewMode('agencia');
-                if (window.innerWidth < 1024) setSidebarOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group relative text-left",
-                globalViewMode === 'agencia' ? "bg-secondary text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
-                !isSidebarOpen && "lg:justify-center"
-              )}
-            >
-              <Building2 size={20} className={cn("shrink-0", isSidebarOpen ? "" : "mx-auto")} />
-              {isSidebarOpen && <span className="flex-1 font-medium">Agência</span>}
-            </button>
+            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+              <button
+                type="button"
+                aria-pressed={globalViewMode === 'meu'}
+                aria-label={!isSidebarOpen ? 'Meus' : undefined}
+                title={!isSidebarOpen ? 'Meus' : undefined}
+                onClick={() => {
+                  setGlobalViewMode('meu');
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }}
+                className={cn(
+                  "min-w-0 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-all whitespace-nowrap",
+                  globalViewMode === 'meu' ? "bg-white/10 text-white" : "text-white/35 hover:text-white/60",
+                  !isSidebarOpen && "lg:px-0"
+                )}
+              >
+                <Lock size={16} className="shrink-0" />
+                {isSidebarOpen && <span>Meus</span>}
+              </button>
+              <button
+                type="button"
+                aria-pressed={globalViewMode === 'agencia'}
+                aria-label={!isSidebarOpen ? 'Agência' : undefined}
+                title={!isSidebarOpen ? 'Agência' : undefined}
+                onClick={() => {
+                  setGlobalViewMode('agencia');
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }}
+                className={cn(
+                  "min-w-0 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-all whitespace-nowrap",
+                  globalViewMode === 'agencia' ? "bg-white/10 text-white" : "text-white/35 hover:text-white/60",
+                  !isSidebarOpen && "lg:px-0"
+                )}
+              >
+                <Building2 size={16} className="shrink-0" />
+                {isSidebarOpen && <span>Agência</span>}
+              </button>
+            </div>
           </div>
         </div>
 
