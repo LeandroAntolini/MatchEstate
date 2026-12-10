@@ -30,6 +30,7 @@ import { useMatchCalculator } from '../hooks/useMatchCalculator';
 export function Sidebar() {
   const { isSidebarOpen, toggleSidebar, setSidebarOpen, user, agency, globalViewMode, setGlobalViewMode } = useAppStore();
   const { calculateMatchScore } = useMatchCalculator();
+  const canViewAgency = !!user?.agencyId;
 
 
   // Contador de Matches - Clientes
@@ -222,14 +223,16 @@ export function Sidebar() {
                 type="button"
                 aria-pressed={globalViewMode === 'agencia'}
                 aria-label={!isSidebarOpen ? 'Agência' : undefined}
-                title={!isSidebarOpen ? 'Agência' : undefined}
+                aria-disabled={!canViewAgency}
+                disabled={!canViewAgency}
+                title={!canViewAgency ? 'Entre ou cadastre uma imobiliária para ativar Agência.' : !isSidebarOpen ? 'Agência' : undefined}
                 onClick={() => {
                   setGlobalViewMode('agencia');
                   if (window.innerWidth < 1024) setSidebarOpen(false);
                 }}
                 className={cn(
                   "min-w-0 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-all whitespace-nowrap",
-                  globalViewMode === 'agencia' ? "bg-white/10 text-white" : "text-white/35 hover:text-white/60",
+                  globalViewMode === 'agencia' ? "bg-white/10 text-white" : canViewAgency ? "text-white/35 hover:text-white/60" : "text-white/20 cursor-not-allowed",
                   !isSidebarOpen && "lg:px-0"
                 )}
               >
