@@ -17,5 +17,5 @@ Deno.serve(createWebMcpHandler(config, {
   verifyIdentity: createIdentityVerifier(config),
   resolveConnection: createConnectionResolver(database),
   database,
-}, '/mcp'));
+}, '/functions/v1/mcp/mcp'));
 
