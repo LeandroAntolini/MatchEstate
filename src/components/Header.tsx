@@ -7,7 +7,6 @@ import {
   User, 
   ChevronRight, 
   LogOut, 
-  Lock, 
   Building, 
   Building2, 
   Users, 
@@ -31,7 +30,7 @@ function normalizeSearch(value: string) {
 }
 
 export function Header() {
-  const { notifications, user, toggleSidebar, globalViewMode, setGlobalViewMode } = useAppStore();
+  const { notifications, user, toggleSidebar } = useAppStore();
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const unreadCount = notifications.filter(n => !n.lida).length;
@@ -327,33 +326,7 @@ export function Header() {
           )}
         </div>
 
-        {/* Global View Toggle */}
-        <div className="hidden md:flex bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
-          <button 
-            onClick={() => setGlobalViewMode('meu')}
-            className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
-              globalViewMode === 'meu' 
-                ? "bg-white text-primary shadow-sm" 
-                : "text-gray-500 hover:text-gray-700"
-            )}
-          >
-            <Lock size={14} />
-            Meus
-          </button>
-          <button 
-            onClick={() => setGlobalViewMode('agencia')}
-            className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
-              globalViewMode === 'agencia' 
-                ? "bg-white text-secondary shadow-sm" 
-                : "text-gray-500 hover:text-gray-700"
-            )}
-          >
-            <Building size={14} />
-            Agência
-          </button>
-        </div>
+
       </div>
 
       <div className="flex items-center gap-4 shrink-0">

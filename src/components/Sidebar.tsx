@@ -11,6 +11,7 @@ import {
   UserCheck, 
   Database, 
   Settings,
+  Lock,
   ChevronLeft,
   ChevronRight,
   X,
@@ -27,7 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 
 export function Sidebar() {
-  const { isSidebarOpen, toggleSidebar, setSidebarOpen, user, agency } = useAppStore();
+  const { isSidebarOpen, toggleSidebar, setSidebarOpen, user, agency, globalViewMode, setGlobalViewMode } = useAppStore();
   const { calculateMatchScore } = useMatchCalculator();
 
 
@@ -196,6 +197,48 @@ export function Sidebar() {
             </NavLink>
           ))}
         </nav>
+
+        <div className="shrink-0 px-2 pb-3">
+          <div className="border-t border-white/10 pt-2">
+            {isSidebarOpen && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/40">Visualização</p>}
+            <button
+              type="button"
+              aria-pressed={globalViewMode === 'meu'}
+              aria-label={!isSidebarOpen ? 'Meus' : undefined}
+              title={!isSidebarOpen ? 'Meus' : undefined}
+              onClick={() => {
+                setGlobalViewMode('meu');
+                if (window.innerWidth < 1024) setSidebarOpen(false);
+              }}
+              className={cn(
+                "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group relative text-left",
+                globalViewMode === 'meu' ? "bg-secondary text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
+                !isSidebarOpen && "lg:justify-center"
+              )}
+            >
+              <Lock size={20} className={cn("shrink-0", isSidebarOpen ? "" : "mx-auto")} />
+              {isSidebarOpen && <span className="flex-1 font-medium">Meus</span>}
+            </button>
+            <button
+              type="button"
+              aria-pressed={globalViewMode === 'agencia'}
+              aria-label={!isSidebarOpen ? 'Agência' : undefined}
+              title={!isSidebarOpen ? 'Agência' : undefined}
+              onClick={() => {
+                setGlobalViewMode('agencia');
+                if (window.innerWidth < 1024) setSidebarOpen(false);
+              }}
+              className={cn(
+                "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group relative text-left",
+                globalViewMode === 'agencia' ? "bg-secondary text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
+                !isSidebarOpen && "lg:justify-center"
+              )}
+            >
+              <Building2 size={20} className={cn("shrink-0", isSidebarOpen ? "" : "mx-auto")} />
+              {isSidebarOpen && <span className="flex-1 font-medium">Agência</span>}
+            </button>
+          </div>
+        </div>
 
         <div className="p-4 border-t border-white/10">
           <div className={cn("flex items-center gap-3", isSidebarOpen ? "" : "lg:justify-center")}>
