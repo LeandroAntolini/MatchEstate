@@ -41,6 +41,10 @@ export function createIdentityServer(
 
   if (database) {
     const readTools = createMcpReadTools(database, resolveConnection, identity);
+    tool('contar_clientes', 'Conta exatamente os clientes acessíveis nesta carteira, com filtros opcionais por nome e etapa, sem listar nem expor dados pessoais.', {
+      query: z.string().max(100).optional().describe('Trecho opcional do nome do cliente.'),
+      stage: z.enum(stages).optional().describe('Etapa atual opcional do funil.'),
+    }, input => readTools.countClients(input));
     tool('buscar_clientes', 'Lista clientes acessíveis nesta carteira por nome ou etapa do funil. Não retorna telefone, e-mail nem CPF.', {
       query: z.string().max(100).optional().describe('Nome ou trecho do nome do cliente.'),
       stage: z.enum(stages).optional().describe('Etapa atual do funil.'),
