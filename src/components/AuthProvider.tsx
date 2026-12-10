@@ -58,12 +58,13 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
         id: agency.id, nome: agency.nome, cnpj: agency.cnpj, email: agency.email,
         telefone: agency.telefone, dataCriacao: agency.created_at,
       } : null);
-      setGlobalViewMode(membership && role !== 'Parceiro' ? 'agencia' : 'meu');
+      setGlobalViewMode(membership ? 'agencia' : 'meu');
     } catch {
       if (mounted.current && version === requestVersion.current && identity.current === currentUser.id) {
         setProfile(null);
         setStoreUser(null);
         setAgency(null);
+        setGlobalViewMode('meu');
         setError('Não foi possível carregar seu perfil e suas permissões. Tente novamente.');
       }
     } finally {
