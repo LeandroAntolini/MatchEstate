@@ -199,7 +199,7 @@ export function Header() {
 
           {/* Search Dropdown Overlay */}
           {isFocused && searchEnabled && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-gray-100 shadow-2xl max-h-96 overflow-y-auto p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="absolute top-full left-0 mt-2 w-[200%] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-gray-100 shadow-2xl max-h-96 overflow-y-auto p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
               {isSearching ? (
                 <div className="flex items-center justify-center py-6 text-gray-500 gap-2 text-sm font-medium">
                   <Loader2 className="animate-spin text-secondary" size={18} />
