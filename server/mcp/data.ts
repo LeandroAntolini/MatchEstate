@@ -62,6 +62,7 @@ async function accessibleRecords(
 
 export interface McpReadTools {
   searchClients(input: { query?: string; stage?: string; limit?: number }): Promise<unknown>;
+  countClients(input: { query?: string; stage?: string }): Promise<unknown>;
   getClient(input: { name: string }): Promise<unknown>;
   searchProperties(input: {
     query?: string; city?: string; neighborhood?: string; type?: string; purpose?: string;
@@ -77,6 +78,47 @@ export function createMcpReadTools(
 ): McpReadTools {
   const broker = () => resolveConnection(identity);
   return {
+    async countClients(input) {
+      const connection = await broker();
+      const search = input.query ? safeSearch(input.query) : '';
+      const ids = new Set<string>();
+      const collect = async (query: any) => {
+        let offset = 0;
+        while (true) {
+          const page = await rows(query().order('id', { ascending: true }).range(offset, offset + 999));
+          for (const row of page) if (typeof row.id === 'string') ids.add(row.id);
+          if (page.length < 1000) break;
+          offset += 1000;
+        }
+      };
+      const filters = (query: any) => {
+        if (search) query = query.ilike('nome', `%${search}%`);
+        if (input.stage) query = query.eq('funnel_stage', input.stage);
+        return query;
+      };
+      await collect(() => filtered(database.from('clients').select('id')
+        .eq('corretor_id', connection.brokerId).eq('visibilidade', 'Privado'), filters));
+      if (connection.agencyId && STAFF_ROLES.has(connection.role)) {
+        await collect(() => filtered(database.from('clients').select('id')
+          .eq('agency_id', connection.agencyId).eq('visibilidade', 'Agencia'), filters));
+      } else if (connection.role === 'Parceiro' && connection.agencyId) {
+        const shares: any[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const page = await rows(database.from('resource_shares').select('client_id')
+            .eq('user_id', connection.brokerId).eq('agency_id', connection.agencyId)
+            .not('client_id', 'is', null).order('client_id', { ascending: true }).range(offset, offset + 999));
+          shares.push(...page);
+          if (page.length < 1000) break;
+        }
+        const sharedIds = [...new Set(shares.map(share => share.client_id)
+          .filter((id: unknown): id is string => typeof id === 'string'))];
+        for (let index = 0; index < sharedIds.length; index += 500) {
+          const chunk = sharedIds.slice(index, index + 500);
+          await collect(() => filtered(database.from('clients').select('id').in('id', chunk), filters));
+        }
+      }
+      return { total: ids.size, filtros: { nome: input.query || null, etapa: input.stage || null } };
+    },
     async searchClients(input) {
       const connection = await broker();
       const limit = Math.min(Math.max(Math.trunc(input.limit ?? 10), 1), 20);
