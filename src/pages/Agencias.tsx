@@ -12,9 +12,9 @@ const roleLabels = { Dono: 'Proprietária', Colaborador: 'Colaboradora', Parceir
 
 function getWhatsappNumber(value?: string | null) {
   const raw = value?.trim() || '';
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   const number = raw.startsWith('+') ? digits : [10, 11].includes(digits.length) ? `55${digits}` : digits;
-  return /^\\d{10,15}$/.test(number) ? number : null;
+  return /^\d{10,15}$/.test(number) ? number : null;
 }
 
 export default function Agencias() {
