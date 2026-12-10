@@ -22,6 +22,7 @@ import { cn, formatCurrency } from '../lib/utils';
 import { supabase } from '../integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { matchesConstructionSearch, type ConstructionMaterial } from '../lib/construction-materials';
+import { googleDriveStatus, searchGoogleDrive } from '../lib/google-drive';
 
 type GlobalConstructionSearchResult = { id: string; nome: string; materiais: ConstructionMaterial[] };
 
@@ -36,6 +37,7 @@ export function Header() {
   const unreadCount = notifications.filter(n => !n.lida).length;
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [driveSearchQuery, setDriveSearchQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +54,10 @@ export function Header() {
 
   // Fetch all entities to search through with caching
   const searchEnabled = normalizeSearch(searchQuery).length >= 2;
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDriveSearchQuery(searchQuery), 550);
+    return () => window.clearTimeout(timeout);
+  }, [searchQuery]);
   const { data: allClients = [], isLoading: isLoadingClients, isError: clientsError } = useQuery({
     queryKey: ['global_search_clients', user?.id],
     queryFn: async () => {
@@ -89,6 +95,21 @@ export function Header() {
     enabled: searchEnabled && Boolean(user?.id)
   });
 
+  const driveStatus = useQuery({
+    queryKey: ['google_drive_status', user?.id],
+    queryFn: googleDriveStatus,
+    enabled: searchEnabled && Boolean(user?.id),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const driveSearch = useQuery({
+    queryKey: ['global_search_drive', user?.id, normalizeSearch(driveSearchQuery)],
+    queryFn: () => searchGoogleDrive(driveSearchQuery.trim()),
+    enabled: normalizeSearch(driveSearchQuery).length >= 2 && isFocused && Boolean(user?.id) && driveStatus.data?.connected === true,
+    staleTime: 30_000,
+    retry: false,
+  });
+
   // Client-side filtering of data for responsiveness
   const filteredClients = React.useMemo(() => {
     if (!searchEnabled) return [];
@@ -119,8 +140,9 @@ export function Header() {
     return allConstructionCompanies.filter(company => matchesConstructionSearch(company, searchQuery));
   }, [allConstructionCompanies, searchEnabled, searchQuery]);
 
-  const hasResults = filteredClients.length > 0 || filteredProperties.length > 0 || filteredCompanies.length > 0;
-  const isSearching = isLoadingClients || isLoadingProperties || isLoadingCompanies;
+  const driveResults = driveSearch.data?.results ?? [];
+  const hasResults = filteredClients.length > 0 || filteredProperties.length > 0 || filteredCompanies.length > 0 || driveResults.length > 0;
+  const isSearching = isLoadingClients || isLoadingProperties || isLoadingCompanies || driveStatus.isLoading || driveSearch.isLoading;
   const hasSearchError = clientsError || propertiesError || companiesError;
 
   const handleSelectResult = (path: string) => {
@@ -181,15 +203,18 @@ export function Header() {
               {isSearching ? (
                 <div className="flex items-center justify-center py-6 text-gray-500 gap-2 text-sm font-medium">
                   <Loader2 className="animate-spin text-secondary" size={18} />
-                  <span>Buscando no CRM...</span>
+                  <span>Buscando no CRM e nas pastas das construtoras...</span>
                 </div>
               ) : hasSearchError ? (
                 <div className="py-6 text-center text-rose-600 text-sm" role="status">
                   Não foi possível concluir a busca. Tente novamente.
                 </div>
               ) : !hasResults ? (
-                <div className="py-6 text-center text-gray-400 text-sm italic">
-                  Nenhum resultado encontrado para "{searchQuery}"
+                <div className="py-6 text-center text-gray-400 text-sm italic space-y-2">
+                  <p>Nenhum resultado encontrado para "{searchQuery}"</p>
+                  {!driveStatus.isLoading && driveStatus.isError && <p className="not-italic text-xs text-rose-600">Busca no Drive indisponível. Confira a conexão em Integrações.</p>}
+                  {!driveStatus.isLoading && !driveStatus.isError && !driveStatus.data?.connected && <p className="not-italic text-xs">Conecte o Google Drive em Integrações para pesquisar arquivos das construtoras.</p>}
+                  {driveSearch.isError && <p className="not-italic text-xs text-rose-600">Não foi possível buscar nas pastas do Drive. Confira a conexão em Integrações.</p>}
                 </div>
               ) : (
                 <div className="divide-y divide-gray-50">
@@ -262,6 +287,39 @@ export function Header() {
                       })}
                     </div>
                   )}
+
+                  {driveResults.length > 0 && (
+                    <div className="py-2.5 space-y-1.5">
+                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2 flex items-center gap-1.5">
+                        <Building size={12} /> Arquivos das construtoras ({driveResults.length})
+                      </h4>
+                      {driveResults.map(result => (
+                        <article key={result.id} className="p-2 rounded-xl hover:bg-gray-50 transition-colors">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <a href={result.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-gray-900 hover:text-secondary underline-offset-2 hover:underline break-words">
+                                {result.title}
+                              </a>
+                              <p className="text-xs text-gray-400 truncate">{result.company} · {result.mimeType === 'application/pdf' ? 'PDF' : result.mimeType.includes('spreadsheet') ? 'Planilha' : 'Documento'}</p>
+                            </div>
+                            <ArrowRight size={14} className="text-gray-300 shrink-0 mt-1" aria-hidden="true" />
+                          </div>
+                          {result.snippet && <p className="mt-2 text-xs text-gray-600 whitespace-pre-wrap line-clamp-5">{result.snippet}</p>}
+                          {!!result.images.length && <div className="mt-2 flex gap-2 overflow-x-auto">
+                            {result.images.map(image => <a key={image.url} href={image.url} target="_blank" rel="noopener noreferrer" title={image.title} className="shrink-0">
+                              <img src={image.dataUrl} alt={image.title} loading="lazy" className="h-14 w-20 rounded-md border border-gray-200 object-cover" />
+                            </a>)}
+                          </div>}
+                        </article>
+                      ))}
+                  {driveSearch.data?.truncated && <p className="px-2 text-xs text-amber-700">Busca parcial: há muitos arquivos ou pastas para esta consulta. Refine o nome do empreendimento.</p>}
+                      {driveSearch.data?.reason === 'no_drive_folders' && <p className="px-2 text-xs text-gray-500">Cadastre links de pastas do Google Drive em Construtoras.</p>}
+                    </div>
+                  )}
+
+                  {driveSearch.isError && hasResults && <p className="px-2 py-2 text-xs text-rose-600">A busca no Drive falhou. Os resultados do CRM continuam disponíveis.</p>}
+                  {!driveStatus.isLoading && driveStatus.isError && <p className="px-2 py-2 text-xs text-rose-600">Busca no Drive indisponível no momento.</p>}
+                  {!driveStatus.isLoading && !driveStatus.isError && !driveStatus.data?.connected && <p className="px-2 py-2 text-xs text-gray-500">Conecte o Google Drive em Integrações para incluir arquivos e tabelas das construtoras.</p>}
 
                 </div>
               )}
