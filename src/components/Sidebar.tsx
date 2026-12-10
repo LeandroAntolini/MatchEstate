@@ -196,9 +196,7 @@ export function Sidebar() {
               )}
             </NavLink>
           ))}
-        </nav>
-
-        <div className="shrink-0 px-2 pb-3">
+        <div className="shrink-0 pb-3">
           <div className="border-t border-white/10 pt-2">
             {isSidebarOpen && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/40">Visualização</p>}
             <button
@@ -239,6 +237,8 @@ export function Sidebar() {
             </button>
           </div>
         </div>
+
+        </nav>
 
         <div className="p-4 border-t border-white/10">
           <div className={cn("flex items-center gap-3", isSidebarOpen ? "" : "lg:justify-center")}>
