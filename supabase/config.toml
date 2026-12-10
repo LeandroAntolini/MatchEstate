@@ -427,3 +427,6 @@ verify_jwt = false
 
 [functions.google-calendar]
 verify_jwt = false
+
+[functions.google-drive-search]
+verify_jwt = false
