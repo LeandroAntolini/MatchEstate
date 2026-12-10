@@ -3,6 +3,7 @@ import {
   buildCalendarEvent, decryptRefreshToken, deterministicCalendarEventId,
   encryptRefreshToken, googleAuthorizationUrl, hashOAuthState,
 } from '../../../server/integrations/google-calendar.ts';
+import { GOOGLE_DRIVE_READONLY_SCOPE } from '../../../server/integrations/google-drive.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -152,6 +153,39 @@ async function callback(request: Request) {
   const state = url.searchParams.get('state') ?? '';
   const code = url.searchParams.get('code') ?? '';
   const stateHash = await hashOAuthState(state);
+  const { data: driveState } = await database.from('google_drive_oauth_states')
+    .select('broker_id,expires_at,consumed_at').eq('state_hash', stateHash).maybeSingle();
+  if (driveState) {
+    if (driveState.consumed_at || Date.parse(driveState.expires_at) <= Date.now()) return redirect('/integracoes?googleDrive=error');
+    const { data: consumed } = await database.from('google_drive_oauth_states').update({ consumed_at: new Date().toISOString() })
+      .eq('state_hash', stateHash).is('consumed_at', null).select('broker_id').maybeSingle();
+    if (!consumed) return redirect('/integracoes?googleDrive=error');
+    if (url.searchParams.has('error') || !code) return redirect('/integracoes?googleDrive=cancelled');
+    const exchange = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
+    });
+    const tokenData = await exchange.json();
+    const scopes = typeof tokenData.scope === 'string' ? tokenData.scope.split(' ') : [];
+    if (!exchange.ok || typeof tokenData.access_token !== 'string' || !scopes.includes(GOOGLE_DRIVE_READONLY_SCOPE)) {
+      console.error('google_drive_oauth_failure', { reason: 'scope_or_token_exchange_failed', status: exchange.status });
+      return redirect('/integracoes?googleDrive=error');
+    }
+    const { data: previous } = await database.from('google_drive_connections').select('refresh_token_ciphertext')
+      .eq('broker_id', consumed.broker_id).maybeSingle();
+    const refreshToken = typeof tokenData.refresh_token === 'string' ? tokenData.refresh_token : null;
+    if (!refreshToken && !previous?.refresh_token_ciphertext) return redirect('/integracoes?googleDrive=error');
+    const tokenCipher = refreshToken ? await encryptRefreshToken(refreshToken, encryptionKey) : previous!.refresh_token_ciphertext;
+    const { error } = await database.from('google_drive_connections').upsert({
+      broker_id: consumed.broker_id, refresh_token_ciphertext: tokenCipher, granted_scopes: scopes,
+      connected_at: new Date().toISOString(), disconnected_at: null, updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      console.error('google_drive_oauth_failure', { reason: 'connection_save_failed' });
+      return redirect('/integracoes?googleDrive=error');
+    }
+    return redirect('/integracoes?googleDrive=connected');
+  }
   const { data: oauthState, error: stateError } = await database.from('google_calendar_oauth_states')
     .select('broker_id,expires_at,consumed_at').eq('state_hash', stateHash).maybeSingle();
   if (stateError || !oauthState || oauthState.consumed_at || Date.parse(oauthState.expires_at) <= Date.now()) return oauthFailure('state_invalid');
