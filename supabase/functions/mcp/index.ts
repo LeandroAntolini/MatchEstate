@@ -18,4 +18,3 @@ Deno.serve(createWebMcpHandler(config, {
   resolveConnection: createConnectionResolver(database),
   database,
 }, '/functions/v1/mcp/mcp'));
-
