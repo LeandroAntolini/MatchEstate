@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../integrations/supabase/client';
 import { useAuth } from '../components/AuthProvider';
 import { LandingPageData, LandingPageProperty, default as LandingPageContent } from '../components/LandingPageContent';
+import { PrivateImage } from '../components/PrivateImage';
 
 type PageRecord = { broker_id: string; slug: string; headline: string; intro: string; whatsapp: string; property_ids: string[]; published: boolean };
 type PropertyRow = { id: string; titulo: string; finalidade: string; tipo: string; preco: number; cidade: string; bairro: string; quartos: number; suites: number; vagas: number; area_util: number; caracteristicas: string[]; fotos: string[]; foto_principal: string };
@@ -176,7 +177,7 @@ export function LandingPageEditor() {
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-end justify-between gap-4"><div><button onClick={() => navigate('/landingpage')} className="mb-3 text-sm font-semibold text-gray-500 hover:text-gray-900">← Voltar para LandingPage</button><h1 className="text-3xl font-bold tracking-tight text-gray-900">{data.page ? 'Editar LandingPage' : 'Criar LandingPage'}</h1><p className="mt-2 text-sm text-gray-500">Monte sua vitrine, confira a prévia e publique quando estiver pronta.</p></div><div className="flex gap-2"><button disabled={saving} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 disabled:opacity-50"><Save size={16} />Salvar rascunho</button><button disabled={saving} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving ? <Loader2 className="animate-spin" size={16} /> : <Globe2 size={16} />}{published ? 'Salvar e manter publicada' : 'Publicar página'}</button></div></div>
+      <div className="flex flex-wrap items-end justify-between gap-4"><div><button onClick={() => navigate('/landingpage')} className="mb-3 text-sm font-semibold text-gray-500 hover:text-gray-900">← Voltar para LandingPage</button><h1 className="text-3xl font-bold tracking-tight text-gray-900">{data.page ? 'Editar LandingPage' : 'Criar LandingPage'}</h1><p className="mt-2 text-sm text-gray-500">Monte sua vitrine, confira a prévia e publique quando estiver pronta.</p></div><div className="flex gap-2"><>{!published && <button disabled={saving} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 disabled:opacity-50"><Save size={16} />Salvar rascunho</button>}<button disabled={saving} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving ? <Loader2 className="animate-spin" size={16} /> : <Globe2 size={16} />}{published ? 'Salvar alterações publicadas' : 'Publicar página'}</button></></div></div>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(350px,0.8fr)_minmax(0,1.2fr)]">
         <div className="space-y-5">
           <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -194,7 +195,7 @@ export function LandingPageEditor() {
                 const photo = property.foto_principal;
                 return <label key={property.id} className={'flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ' + (checked ? 'border-emerald-300 bg-emerald-50/60' : 'border-gray-100 hover:bg-gray-50')}>
                   <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 12} onChange={() => toggle(property.id)} className="h-4 w-4 accent-emerald-700" />
-                  {photo ? <img src={photo.startsWith('data:') || photo.startsWith('http') ? photo : '/property-placeholder.svg'} alt="" className="h-14 w-16 rounded-lg object-cover" /> : <span className="flex h-14 w-16 items-center justify-center rounded-lg bg-gray-100 text-gray-400"><Globe2 size={18} /></span>}
+                  {photo ? <PrivateImage src={photo} alt="" className="h-14 w-16 rounded-lg object-cover" /> : <span className="flex h-14 w-16 items-center justify-center rounded-lg bg-gray-100 text-gray-400"><Globe2 size={18} /></span>}
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-gray-900">{property.titulo}</span><span className="mt-1 block truncate text-xs text-gray-500">{property.bairro} · {property.cidade} · {property.quartos} quartos</span></span>
                   {checked && <Check size={17} className="shrink-0 text-emerald-700" />}
                 </label>;
