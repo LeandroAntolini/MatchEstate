@@ -37,7 +37,9 @@ function Photo({ src, alt, privatePhoto = false, className = '' }: { src: string
 
 function whatsappHref(number: string, message: string) {
   if (!number) return '';
-  return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
+  const normalized = number.replace(/\\D/g, '');
+  const international = normalized.startsWith('55') ? normalized : '55' + normalized;
+  return 'https://wa.me/' + international + '?text=' + encodeURIComponent(message);
 }
 
 function EmptyPhoto({ className = '' }: { className?: string }) {
