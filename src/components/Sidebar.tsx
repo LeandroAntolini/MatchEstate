@@ -17,8 +17,6 @@ import {
   X,
   ShieldCheck,
   Globe,
-  MousePointer2,
-  Layout,
   Eye
 } from 'lucide-react';
 import { useAppStore } from '../store';
@@ -124,6 +122,8 @@ export function Sidebar() {
     { icon: Building, label: 'Minha imobiliária', path: '/imobiliarias', badge: pendingAgencyRequests + pendingJoinRequests },
     { icon: Landmark, label: 'Construtoras', path: '/construtoras' },
     { icon: Database, label: 'Central de Dados', path: '/dados' },
+    { icon: Globe, label: 'Criar LandingPage', path: '/landingpage/editar' },
+    { icon: Eye, label: 'Ver LandingPage', path: '/landingpage' },
     { icon: Settings, label: 'Configurações', path: '/configuracoes' },
   ];
 
@@ -170,6 +170,7 @@ export function Sidebar() {
           {navItems.map((item) => (
             <NavLink
               key={item.path}
+              end={item.path === '/landingpage'}
               to={item.path}
               onClick={() => {
                 if (window.innerWidth < 1024) {

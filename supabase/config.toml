@@ -419,6 +419,9 @@ verify_jwt = true
 [functions.resolve-property-share]
 verify_jwt = false
 
+[functions.resolve-landing-page]
+verify_jwt = false
+
 [functions.mcp-account]
 verify_jwt = false
 
