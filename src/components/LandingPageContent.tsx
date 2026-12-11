@@ -52,7 +52,7 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
   const featured = page.properties[0];
   const featuredPhoto = featured?.photos.find(photo => photo.isPrimary) || featured?.photos[0];
   const canContact = Boolean(page.whatsapp) && (page.published || preview);
-  const publicUrl = typeof window === 'undefined' ? '' : window.location.origin + '/lp/' + page.slug;
+  const publicUrl = preview || typeof window === 'undefined' ? '' : window.location.origin + '/lp/' + page.slug;
 
   return (
     <main className="min-h-screen bg-[#f5f5f1] text-[#1d2825]">
@@ -72,10 +72,10 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
           )}
         </header>
 
-        {preview && !page.published && (
+        {preview && (
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#d6dfd7] bg-white px-4 py-3 text-sm text-[#52615a]" role="status">
             <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#147d55]" aria-hidden="true" />
-            Prévia privada. A página só poderá ser acessada pelo link depois de publicada.
+            {page.published ? 'Prévia das alterações. O link público continua mostrando a última versão salva.' : 'Prévia privada. A página só poderá ser acessada pelo link depois de publicada.'}
           </div>
         )}
 
