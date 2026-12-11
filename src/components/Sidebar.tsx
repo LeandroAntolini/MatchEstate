@@ -16,8 +16,7 @@ import {
   ChevronRight,
   X,
   ShieldCheck,
-  Globe,
-  Eye
+  Globe
 } from 'lucide-react';
 import { useAppStore } from '../store';
 import { cn } from '../lib/utils';
@@ -122,8 +121,7 @@ export function Sidebar() {
     { icon: Building, label: 'Minha imobiliária', path: '/imobiliarias', badge: pendingAgencyRequests + pendingJoinRequests },
     { icon: Landmark, label: 'Construtoras', path: '/construtoras' },
     { icon: Database, label: 'Central de Dados', path: '/dados' },
-    { icon: Globe, label: 'Criar LandingPage', path: '/landingpage/editar' },
-    { icon: Eye, label: 'Ver LandingPage', path: '/landingpage' },
+    { icon: Globe, label: 'LandingPage', path: '/landingpage' },
     { icon: Settings, label: 'Configurações', path: '/configuracoes' },
   ];
 
