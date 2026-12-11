@@ -16,6 +16,8 @@ import ClienteDetalhes from './pages/ClienteDetalhes';
 import Imoveis from './pages/Imoveis';
 import ImovelDetalhes from './pages/ImovelDetalhes';
 import PublicPropertyShare from './pages/PublicPropertyShare';
+import PublicLandingPage from './pages/PublicLandingPage';
+import LandingPage, { LandingPageEditor } from './pages/LandingPage';
 import Matches from './pages/Matches';
 import Dados from './pages/Dados';
 import Login from './pages/Login';
@@ -68,6 +70,7 @@ const router = createBrowserRouter(createRoutesFromElements(<>
             
             {/* Rota Pública de Imóveis */}
             <Route path="/imovel-compartilhado/:token" element={<PublicPropertyShare />} />
+            <Route path="/lp/:slug" element={<PublicLandingPage />} />
             
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Layout />}>
@@ -89,6 +92,8 @@ const router = createBrowserRouter(createRoutesFromElements(<>
                 <Route path="integracoes" element={<Integracoes />} />
                 <Route path="notificacoes" element={<Notificacoes />} />
                 <Route path="imobiliarias" element={<Agencias />} />
+                <Route path="landingpage" element={<LandingPage />} />
+                <Route path="landingpage/editar" element={<LandingPageEditor />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>
