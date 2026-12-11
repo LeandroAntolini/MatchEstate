@@ -64,7 +64,7 @@ export default function LandingPage() {
     <div className="space-y-6 pb-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700">Sua vitrine digital</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-900">LandingPage</h1><p className="mt-2 max-w-xl text-sm text-gray-500">Reúna seus imóveis em uma página simples para compartilhar com clientes ou colocar na bio do Instagram.</p></div>
-        <button onClick={() => navigate('/landingpage/editar')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-secondary/90"><Plus size={17} />{page ? 'Editar LandingPage' : 'Criar LandingPage'}</button>
+        {page && <button onClick={() => navigate('/landingpage/editar')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-secondary/90"><Plus size={17} />Editar LandingPage</button>}
       </div>
       {!page ? (
         <section className="rounded-3xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
