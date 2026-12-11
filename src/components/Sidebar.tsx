@@ -170,6 +170,7 @@ export function Sidebar() {
           {navItems.map((item) => (
             <NavLink
               key={item.path}
+              end={item.path === '/landingpage'}
               to={item.path}
               onClick={() => {
                 if (window.innerWidth < 1024) {
