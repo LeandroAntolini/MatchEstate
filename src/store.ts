@@ -39,7 +39,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAgency: (agency) => set({ agency }),
   toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   setSidebarOpen: (isOpen) => set({ isSidebarOpen: isOpen }),
-  setGlobalViewMode: (mode) => set({ globalViewMode: mode }),
+  setGlobalViewMode: (mode) => set((state) => ({
+    globalViewMode: mode === 'agencia' && !state.user?.agencyId ? 'meu' : mode
+  })),
   markNotificationAsRead: (id) => set((state) => {
     try {
       const readIds = JSON.parse(localStorage.getItem('read_notifications') || '[]');

@@ -38,7 +38,7 @@ export default function Login() {
   }
 
   if (session) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const handleAuth = async (e: React.FormEvent) => {

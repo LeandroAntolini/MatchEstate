@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/mcp-resource"
+    },
+    {
       "source": "/((?!api/|static/|.*\\..*$).*)",
       "destination": "/index.html"
     }
@@ -23,7 +27,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://kwydnukezwtvxoyqhalr.supabase.co wss://kwydnukezwtvxoyqhalr.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://kwydnukezwtvxoyqhalr.supabase.co wss://kwydnukezwtvxoyqhalr.supabase.co https://vtbcgisbglopgfmbfdbh.supabase.co wss://vtbcgisbglopgfmbfdbh.supabase.co https://matchestate-dev-leandro.us.auth0.com; frame-src https://matchestate-dev-leandro.us.auth0.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         }
       ]
     }

@@ -1,7 +1,8 @@
-# MCP do MatchEstate — planejamento adiado
+# MCP do MatchEstate — plano e andamento
 
-**Estado:** salvo para implementação futura, a pedido do usuário em 7/12/2026.
-Nenhum servidor MCP do CRM foi implementado ou conectado nesta etapa.
+**Estado:** implementação em andamento. O documento de setup contém o estado da
+conexão Gemini, ferramentas de leitura e validações já feitas. Esta página mantém
+o escopo original e as decisões para as etapas seguintes.
 
 ## Objetivo
 
@@ -47,11 +48,12 @@ Uma parceira só acessa registros expressamente liberados. Validar entradas, lim
 volume/custo de consultas, tratar saídas de IA como dados e minimizar dados pessoais
 enviados aos assistentes. Registrar acesso e definir retenção.
 
-## Antes de implementar
+## Próximas decisões e etapas
 
 Revalidar protocolos, autenticação e suporte dos clientes escolhidos; selecionar
-as ferramentas iniciais com a Vanessa; definir hospedagem, limites e testes de
-isolamento. O pedido atual é apenas preservar este planejamento.
+o próximo conjunto de ferramentas com a Vanessa; concluir credenciais OAuth do
+Google Agenda; e autorizar separadamente qualquer escopo que altere dados. Manter
+homologação isolada da produção e testar isolamento antes de cada liberação.
 # Base de atendimento disponível para a integração futura
 
 Na primeira etapa de rotina, o CRM ganhou operações de banco autenticadas para
