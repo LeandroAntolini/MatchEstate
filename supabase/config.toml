@@ -416,6 +416,9 @@ enabled = true
 [functions.create-property-share]
 verify_jwt = true
 
+[functions.delete-property]
+verify_jwt = true
+
 [functions.resolve-property-share]
 verify_jwt = false
 
@@ -439,3 +442,4 @@ verify_jwt = false
 
 [functions.google-drive-search]
 verify_jwt = false
+
