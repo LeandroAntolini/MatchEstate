@@ -64,6 +64,26 @@ test('version controls completion; completing never deletes the client or histor
     await assert.rejects(q('delete from public.client_followups where client_id=$1',[client]),/permission denied/);
   });
 });
+test('completing automatic followups advances through D0, D1, D3, D7 and D15',async()=>{
+  await as(worker,async()=>{
+    const sequenceClient=(await q("insert into public.clients(nome,telefone) values('Cadence sequence','27999990000') returning id")).rows[0].id;
+    await q('select public.restart_client_followup_cadence($1)',[sequenceClient]);
+    for (const [step,offset] of [[1,1],[2,3],[3,7],[4,15]] as const) {
+      await q('select public.complete_client_followup($1)',[sequenceClient]);
+      const row=(await q('select cadence_step,due_on,cadence_anchor,action from public.client_followups where client_id=$1',[sequenceClient])).rows[0];
+      assert.equal(row.cadence_step,step);
+      const anchor=row.cadence_anchor instanceof Date ? row.cadence_anchor.toISOString().slice(0,10) : String(row.cadence_anchor).slice(0,10);
+      const due=row.due_on instanceof Date ? row.due_on.toISOString().slice(0,10) : String(row.due_on).slice(0,10);
+      assert.equal(due,new Date(Date.parse(anchor+'T12:00:00Z')+offset*86_400_000).toISOString().slice(0,10));
+      assert.match(row.action,new RegExp('D'+offset));
+    }
+    await q('select public.complete_client_followup($1)',[sequenceClient]);
+    const completed=(await q('select cadence_step,due_on,completed_at from public.client_followups where client_id=$1',[sequenceClient])).rows[0];
+    assert.equal(completed.cadence_step,5);
+    assert.equal(completed.due_on,null);
+    assert.ok(completed.completed_at);
+  });
+});
 test('duplicate lookup normalizes Brazilian phone and email, excludes self and hidden records',async()=>{
   await as(owner,async()=>{
     const matches=(await q('select * from public.find_duplicate_clients($1,$2,$3)',['+55 27 99999-1234','',null])).rows;

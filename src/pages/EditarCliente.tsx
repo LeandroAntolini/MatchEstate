@@ -23,6 +23,7 @@ import {
   Dribbble
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { maskBrazilianPhoneInput } from '../lib/utils';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
 import { normalizeWhatsAppNumber } from '../lib/simple-client';
@@ -250,7 +251,7 @@ export default function EditarCliente() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-400 uppercase">WhatsApp</label>
-              <input type="text" value={formData.telefone} onChange={e => setFormData({...formData, telefone: e.target.value})} className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-medium focus:ring-2 focus:ring-secondary/20 outline-none" />
+              <input type="tel" inputMode="tel" autoComplete="tel" value={formData.telefone} onChange={e => setFormData({...formData, telefone: maskBrazilianPhoneInput(e.target.value)})} className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-medium focus:ring-2 focus:ring-secondary/20 outline-none" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-400 uppercase">E-mail</label>

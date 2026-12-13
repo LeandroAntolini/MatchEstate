@@ -4,7 +4,7 @@ import { ArrowUpRight, BarChart3, CalendarCheck, CheckCircle2, FileText, Loader2
 import { Link } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { daysSinceLastContact, todayInSaoPaulo } from '../lib/client-followups';
-import { formatCurrency } from '../lib/utils';
+import { formatCount, formatCurrency } from '../lib/utils';
 import { useAppStore } from '../store';
 
 type DashboardClient = {
@@ -326,11 +326,11 @@ export default function Dashboard() {
         <article className="rounded-2xl border border-gray-100 p-4">
           <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Tempo médio até 1ª resposta</h3>
           <p className="mt-3 text-2xl font-black text-gray-900">{formatResponseTime(indicators.data.analytics.averageFirstResponseHours)}</p>
-          <p className="mt-1 text-xs text-gray-500">Calculado em {indicators.data.analytics.firstResponseCount} clientes com atendimento registrado.</p>
+          <p className="mt-1 text-xs text-gray-500">Calculado em {formatCount(indicators.data.analytics.firstResponseCount, 'cliente')} com atendimento registrado.</p>
         </article>
         <article className="rounded-2xl border border-gray-100 p-4">
           <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Visitas realizadas × propostas</h3>
-          {isPartner ? <p className="mt-3 text-sm text-gray-500">Indicador disponível para corretores da carteira.</p> : <><p className="mt-3 text-xl font-black text-gray-900">{indicators.data.analytics.realizedVisits} visitas <span className="text-gray-300">→</span> {indicators.data.analytics.proposalsFromVisits} propostas</p><p className="mt-1 text-xs text-gray-500">Propostas ÷ visitas realizadas: {indicators.data.analytics.proposalVisitConversion}%</p></>}
+          {isPartner ? <p className="mt-3 text-sm text-gray-500">Indicador disponível para corretores da carteira.</p> : <><p className="mt-3 text-xl font-black text-gray-900">{formatCount(indicators.data.analytics.realizedVisits, 'visita')} <span className="text-gray-300">→</span> {formatCount(indicators.data.analytics.proposalsFromVisits, 'proposta')}</p><p className="mt-1 text-xs text-gray-500">Propostas ÷ visitas realizadas: {indicators.data.analytics.proposalVisitConversion}%</p></>}
         </article>
         {!isPartner && <article className="rounded-2xl border border-gray-100 p-4">
           <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Comissão prevista</h3>

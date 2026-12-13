@@ -26,6 +26,7 @@ import { useAppStore } from '../store';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 import { explainMatch } from '../lib/match-explanation';
 import toast from 'react-hot-toast';
+import { DiscardMatchDialog, type MatchDiscardCategory } from '../components/DiscardMatchDialog';
 
 export default function Matches() {
   const { user } = useAppStore();
@@ -34,6 +35,30 @@ export default function Matches() {
   const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
   const [minScore, setMinScore] = useState(50);
   const [statusFilter, setStatusFilter] = useState<string>('Ativos');
+  const [matchToDiscard, setMatchToDiscard] = useState<any | null>(null);
+  const [isDiscardingMatch, setIsDiscardingMatch] = useState(false);
+
+  const discardMatch = async (match: any, category: MatchDiscardCategory, note: string) => {
+    setIsDiscardingMatch(true);
+    try {
+      const existing = persistedMatches.find(item => item.client_id === match.client.id && item.property_id === match.property.id);
+      const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason_category: category, discard_reason: note.slice(0, 500) } };
+      const result = existing
+        ? await supabase.from('matches').update(payload).eq('id', existing.id)
+        : await supabase.from('matches').insert([{ client_id: match.client.id, property_id: match.property.id, ...payload }]);
+      if (result.error) throw result.error;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['persisted_matches'] }),
+        queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] }),
+        queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] }),
+        queryClient.invalidateQueries({ queryKey: ['client_matches'] }),
+      ]);
+      setMatchToDiscard(null);
+      toast.success('Match descartado e registrado no histórico do cliente.');
+    } catch (error: any) {
+      toast.error(`Não foi possível descartar: ${error.message}`);
+    } finally { setIsDiscardingMatch(false); }
+  };
 
   // Busca Perfis
   const { data: profiles = [] } = useQuery({
@@ -375,22 +400,7 @@ export default function Matches() {
                             <button
                               onClick={(event) => {
                                 event.stopPropagation();
-                                const reason = window.prompt('Por que este imóvel não serve? (opcional)');
-                                if (reason === null) return;
-                                const existing = persistedMatches.find((item: any) => item.client_id === match.client.id && item.property_id === match.property.id);
-                                const save = async () => {
-                                  const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason: reason.trim().slice(0, 500) } };
-                                  const result = existing
-                                    ? await supabase.from('matches').update(payload).eq('id', existing.id)
-                                    : await supabase.from('matches').insert([{ client_id: match.client.id, property_id: match.property.id, ...payload }]);
-                                  if (result.error) throw result.error;
-                                };
-                                void save().then(() => {
-                                  queryClient.invalidateQueries({ queryKey: ['persisted_matches'] });
-                                  queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] });
-                                  queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] });
-                                  toast.success('Match descartado; não será sugerido novamente.');
-                                }).catch((error: any) => toast.error(`Não foi possível descartar: ${error.message}`));
+                                setMatchToDiscard(match);
                               }}
                               className="flex items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-sm font-bold text-rose-600 transition-all hover:bg-rose-50"
                             >
@@ -458,6 +468,7 @@ export default function Matches() {
           })
         )}
       </div>
+      {matchToDiscard && <DiscardMatchDialog propertyTitle={matchToDiscard.property?.titulo || 'Imóvel'} busy={isDiscardingMatch} onCancel={() => setMatchToDiscard(null)} onConfirm={(category, note) => discardMatch(matchToDiscard, category, note)} />}
     </div>
   );
 }

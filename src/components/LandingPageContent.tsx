@@ -3,6 +3,7 @@ import { Building2, BedDouble, Car, MapPin, Maximize2, MessageCircle, ShieldChec
 import { formatCurrency } from '../lib/utils';
 import { PrivateImage } from './PrivateImage';
 import { supabase } from '../integrations/supabase/client';
+import { visibleCreci } from '../lib/utils';
 
 export type LandingPageProperty = {
   id: string;
@@ -54,6 +55,7 @@ function EmptyPhoto({ className = '' }: { className?: string }) {
 }
 
 export default function LandingPageContent({ page, preview = false, privatePhotos = false }: { page: LandingPageData; preview?: boolean; privatePhotos?: boolean }) {
+  const creci = visibleCreci(page.creci);
   const [leadName, setLeadName] = useState('');
   const [leadPhone, setLeadPhone] = useState('');
   const [leadPropertyId, setLeadPropertyId] = useState('');
@@ -147,7 +149,7 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
             <p className="mt-5 max-w-lg text-base leading-7 text-[#68736d] sm:text-lg">{page.intro}</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#4e5a54]">
               <span className="font-semibold">{page.brokerName}</span>
-              {page.creci && <><span aria-hidden="true" className="text-[#a0aaa3]">·</span><span>CRECI {page.creci}</span></>}
+              {creci && <><span aria-hidden="true" className="text-[#a0aaa3]">·</span><span>CRECI {creci}</span></>}
             </div>
             {canContact ? (
               <a onClick={() => trackEvent('whatsapp_click')} href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Quero saber mais sobre os imóveis da sua página. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#147d55] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0f6846]">
@@ -238,7 +240,7 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
         <footer className="flex flex-col gap-5 border-t border-[#dfe2dc] py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-semibold text-[#1d2825]">{page.brokerName}</p>
-            <p className="mt-1 text-sm text-[#68736d]">{page.agencyName || 'Consultoria imobiliária'}{page.creci ? ' · CRECI ' + page.creci : ''}</p>
+            <p className="mt-1 text-sm text-[#68736d]">{page.agencyName || 'Consultoria imobiliária'}{creci ? ' · CRECI ' + creci : ''}</p>
           </div>
           {canContact && (
             <a onClick={() => trackEvent('whatsapp_click')} href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Encontrei sua página de imóveis. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-[#147d55] hover:text-[#0f6846]">

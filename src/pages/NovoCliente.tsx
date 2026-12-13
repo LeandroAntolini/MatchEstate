@@ -10,6 +10,7 @@ import { findDuplicateClients } from '../lib/client-attendance';
 import { prepareSimpleClient } from '../lib/simple-client';
 import type { SimpleClientInput } from '../lib/simple-client';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { maskBrazilianPhoneInput } from '../lib/utils';
 
 const field = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-secondary';
 export default function NovoCliente() {
@@ -51,7 +52,7 @@ export default function NovoCliente() {
       <fieldset disabled={saving} className="min-w-0 rounded-2xl bg-white border p-5 sm:p-7 space-y-5">
         <div><label htmlFor="client-name" className="block text-sm font-semibold mb-1">Nome do cliente</label><input autoFocus id="client-name" required maxLength={160} value={form.nome} onChange={e => change('nome', e.target.value)} className={field} /></div>
         <div className="grid sm:grid-cols-2 gap-4">
-          <div><label htmlFor="client-phone" className="block text-sm font-semibold mb-1">Telefone / WhatsApp com DDD</label><input id="client-phone" type="tel" required maxLength={40} value={form.telefone} onChange={e => change('telefone', e.target.value)} placeholder="(27) 99999-1234" className={field} /></div>
+          <div><label htmlFor="client-phone" className="block text-sm font-semibold mb-1">Telefone / WhatsApp com DDD</label><input id="client-phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={40} value={form.telefone} onChange={e => change('telefone', maskBrazilianPhoneInput(e.target.value))} placeholder="(27) 99999-1234" className={field} /></div>
           <div><label htmlFor="client-email" className="block text-sm font-semibold mb-1">Email (opcional)</label><input id="client-email" type="email" maxLength={254} value={form.email} onChange={e => change('email', e.target.value)} className={field} /></div>
         </div>
         <DuplicateClientNotice phone={form.telefone} email={form.email} />
