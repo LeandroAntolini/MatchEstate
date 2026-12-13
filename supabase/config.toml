@@ -443,3 +443,5 @@ verify_jwt = false
 [functions.google-drive-search]
 verify_jwt = false
 
+[functions.clone-properties]
+verify_jwt = true

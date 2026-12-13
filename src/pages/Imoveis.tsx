@@ -22,11 +22,14 @@ import {
   Building,
   User,
   Calendar,
-  X
+  X,
+  CheckSquare,
+  Copy,
+  Square
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn, formatCurrency, formatDate } from '../lib/utils';
 import { useAppStore } from '../store';
 import toast from 'react-hot-toast';
@@ -34,10 +37,14 @@ import { availabilityConfirmation } from '../lib/property-availability';
 
 export default function Imoveis() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, globalViewMode } = useAppStore();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchTerm, setSearchTerm] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
+  const [cloning, setCloning] = useState(false);
   const [filters, setFilters] = useState({ bairro: '', precoMin: '', precoMax: '', quartosMin: '', tipo: '', finalidade: '', status: '', vistaMar: '' });
 
   const { data: properties = [], isLoading } = useQuery({
@@ -69,6 +76,16 @@ export default function Imoveis() {
     }
   });
 
+  const { data: agencyCreatorId } = useQuery({
+    queryKey: ['property_clone_agency_creator', user?.agencyId],
+    enabled: !!user?.agencyId && ['Dono', 'Colaborador'].includes(user.role),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('agencies').select('created_by').eq('id', user!.agencyId!).maybeSingle();
+      if (error) throw error;
+      return data?.created_by ?? null;
+    },
+  });
+
   const filteredProperties = useMemo(() => {
     return properties.filter(prop => {
       const matchesSearch = (prop.titulo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -96,6 +113,54 @@ export default function Imoveis() {
         && matchesSea;
     });
   }, [properties, searchTerm, globalViewMode, user?.id, user?.role, filters]);
+
+  const canCopyToAgency = globalViewMode === 'meu' && !!user?.agencyId && ['Dono', 'Colaborador'].includes(user.role);
+  const canCopyToMe = globalViewMode === 'agencia' && ['Dono', 'Colaborador'].includes(user?.role ?? '')
+    && (agencyCreatorId === user?.id || properties.some(property => property.corretor_id === user?.id && property.visibilidade === 'Agencia'));
+  const canSelectForCopy = canCopyToAgency || canCopyToMe;
+  const selectedSet = useMemo(() => new Set(selectedPropertyIds), [selectedPropertyIds]);
+  const togglePropertySelection = (propertyId: string) => setSelectedPropertyIds(current =>
+    current.includes(propertyId) ? current.filter(id => id !== propertyId) : [...current, propertyId]
+  );
+  const toggleVisibleSelection = () => {
+    const visibleIds = filteredProperties.map(property => property.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedSet.has(id));
+    setSelectedPropertyIds(current => allSelected
+      ? current.filter(id => !visibleIds.includes(id))
+      : [...new Set([...current, ...visibleIds])]
+    );
+  };
+  const cloneSelectedProperties = async () => {
+    if (!selectedPropertyIds.length || cloning) return;
+    setCloning(true);
+    try {
+      let copied = 0;
+      let skipped = 0;
+      let failed = 0;
+      for (let offset = 0; offset < selectedPropertyIds.length; offset += 50) {
+        const { data, error } = await supabase.functions.invoke('clone-properties', {
+          body: { propertyIds: selectedPropertyIds.slice(offset, offset + 50), direction: canCopyToAgency ? 'to_agency' : 'to_me' },
+        });
+        if (error) { failed += Math.min(50, selectedPropertyIds.length - offset); continue; }
+        copied += Number(data?.copied ?? 0);
+        skipped += Number(data?.skipped ?? 0);
+        failed += Number(data?.errors?.length ?? 0);
+      }
+      if (copied || skipped) toast.success(`${copied} imóvel(is) copiado(s)${skipped ? `; ${skipped} já existia(m) e foi(ram) ignorado(s)` : ''}.`);
+      if (failed) toast.error(`${failed} imóvel(is) não puderam ser copiados. Revise as permissões e tente novamente.`);
+      setSelectedPropertyIds([]);
+      setSelectionMode(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['properties_list'] }),
+        queryClient.invalidateQueries({ queryKey: ['property_photo'] }),
+      ]);
+    } catch (error: any) {
+      toast.error(error?.message || 'Não foi possível copiar os imóveis.');
+      await queryClient.invalidateQueries({ queryKey: ['properties_list'] });
+    } finally {
+      setCloning(false);
+    }
+  };
 
   const neighborhoods = useMemo(() => [...new Set(properties.map(property => property.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [properties]);
   const activeFilters = [
@@ -137,6 +202,11 @@ export default function Imoveis() {
         </div>
         
         <div className="flex items-center gap-3">
+          {canSelectForCopy && <button
+            type="button"
+            onClick={() => { setSelectionMode(value => !value); setSelectedPropertyIds([]); }}
+            className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          ><Copy size={16} />{selectionMode ? 'Cancelar seleção' : 'Copiar imóveis'}</button>}
           <button 
             onClick={() => navigate('/imoveis/novo')}
             className="flex items-center gap-2 px-4 py-2 bg-secondary text-white rounded-xl font-semibold text-sm hover:bg-secondary/90 transition-colors shadow-md shadow-secondary/20"
@@ -146,6 +216,17 @@ export default function Imoveis() {
           </button>
         </div>
       </div>
+
+      {selectionMode && canSelectForCopy && <div className="flex flex-col gap-3 rounded-xl border border-secondary/20 bg-secondary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-medium text-gray-700">{selectedPropertyIds.length} imóvel(is) selecionado(s) para {canCopyToAgency ? 'copiar para Agência' : 'copiar para Meus'}.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={toggleVisibleSelection} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-secondary hover:bg-white">{filteredProperties.length > 0 && filteredProperties.every(property => selectedSet.has(property.id)) ? 'Desmarcar visíveis' : 'Selecionar todos os visíveis'}</button>
+          <button type="button" disabled={!selectedPropertyIds.length || cloning} onClick={cloneSelectedProperties} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-secondary px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {cloning ? <Loader2 size={16} className="animate-spin" /> : <Copy size={16} />}
+            {cloning ? 'Copiando…' : `Copiar para ${canCopyToAgency ? 'Agência' : 'Meus'}`}
+          </button>
+        </div>
+      </div>}
 
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm">
         <div className="relative w-full min-w-0 md:w-96">
@@ -208,6 +289,13 @@ export default function Imoveis() {
                       className={cn("pointer-events-none h-full w-full object-cover transition-transform duration-500 group-hover:scale-105", !hasFullAccess && "blur-[2px]")}
                     />
                   </button>
+                  {selectionMode && canSelectForCopy && <button
+                    type="button"
+                    aria-label={`${selectedSet.has(prop.id) ? 'Desmarcar' : 'Selecionar'} ${prop.titulo}`}
+                    aria-pressed={selectedSet.has(prop.id)}
+                    onClick={event => { event.stopPropagation(); togglePropertySelection(prop.id); }}
+                    className="absolute right-3 top-3 z-10 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white/95 px-3 text-sm font-semibold text-gray-800 shadow-sm backdrop-blur hover:bg-white"
+                  >{selectedSet.has(prop.id) ? <CheckSquare size={17} className="text-secondary" /> : <Square size={17} />}<span>Selecionar</span></button>}
                   {!hasFullAccess && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10"><Lock size={24} className="text-white" /></div>}
                   <div className="pointer-events-none absolute top-3 left-3 flex gap-2">
                     <span className={cn("px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm", getStatusColor(prop.status))}>
