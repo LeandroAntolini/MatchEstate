@@ -22,6 +22,7 @@ export function QuickLeadLauncher() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [origin, setOrigin] = useState('WhatsApp');
+  const [visibility, setVisibility] = useState<'Agencia' | 'Privado'>(canUseAgency ? 'Agencia' : 'Privado');
   const [interest, setInterest] = useState('');
   const [neighborhoods, setNeighborhoods] = useState('');
   const [error, setError] = useState('');
@@ -44,7 +45,7 @@ export function QuickLeadLauncher() {
   }, [open, saving]);
 
   const reset = () => {
-    setName(''); setPhone(''); setOrigin('WhatsApp'); setInterest(''); setNeighborhoods(''); setError(''); setServerDuplicate(null);
+    setName(''); setPhone(''); setOrigin('WhatsApp'); setVisibility(canUseAgency ? 'Agencia' : 'Privado'); setInterest(''); setNeighborhoods(''); setError(''); setServerDuplicate(null);
   };
 
   async function save(event: React.FormEvent) {
@@ -64,7 +65,7 @@ export function QuickLeadLauncher() {
         p_origem: origin,
         p_interesse: interest.trim(),
         p_bairros: neighborhoods.split(',').map(value => value.trim()).filter(Boolean),
-        p_visibilidade: canUseAgency ? 'Agencia' : 'Privado',
+        p_visibilidade: visibility,
       });
       if (saveError) throw saveError;
       const result = Array.isArray(data) ? data[0] : data;
@@ -107,6 +108,7 @@ export function QuickLeadLauncher() {
             {!!phoneDigits && <p className="mt-1 text-xs text-gray-500">Será salvo como {normalizeWhatsAppNumber(phone) || 'número inválido'}.</p>}
           </div>
           <div><label htmlFor="quick-lead-origin" className="mb-1 block text-sm font-semibold">Origem</label><select id="quick-lead-origin" value={origin} onChange={event => setOrigin(event.target.value)} className={inputClass}>{origins.map(value => <option key={value}>{value}</option>)}</select></div>
+          {canUseAgency ? <div><label htmlFor="quick-lead-visibility" className="mb-1 block text-sm font-semibold">Visibilidade do cadastro</label><select id="quick-lead-visibility" value={visibility} onChange={event => setVisibility(event.target.value as typeof visibility)} className={inputClass}><option value="Agencia">Equipe da imobiliária</option><option value="Privado">Somente eu</option></select></div> : <p className="text-sm text-gray-500">Cadastro pessoal, visível somente para você.</p>}
           <div><label htmlFor="quick-lead-interest" className="mb-1 block text-sm font-semibold">O que procura? <span className="font-normal text-gray-500">(opcional)</span></label><textarea id="quick-lead-interest" maxLength={2000} rows={2} value={interest} onChange={event => setInterest(event.target.value)} placeholder="Ex.: apartamento de 2 quartos perto da praia" className={inputClass} /></div>
           <div><label htmlFor="quick-lead-neighborhoods" className="mb-1 block text-sm font-semibold">Bairros de interesse <span className="font-normal text-gray-500">(opcional)</span></label><input id="quick-lead-neighborhoods" maxLength={1000} value={neighborhoods} onChange={event => setNeighborhoods(event.target.value)} placeholder="Ex.: Itapuã, Praia da Costa" className={inputClass} /></div>
 
