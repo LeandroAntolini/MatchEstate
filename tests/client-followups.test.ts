@@ -28,19 +28,19 @@ after(async()=>{await db?.close();});
 test('contact and next action save atomically with retry-safe request ID',async()=>{
   await as(worker,async()=>{
     const request='51000000-0000-0000-0000-000000000001';
-    const args=[client,'Gostou do imóvel','Enviar tabela','2026-12-09',0,request];
+    const args=[client,'Gostou do imóvel','Enviar tabela','2026-12-09',1,request];
     await q('select public.register_client_contact($1,$2,$3,$4,$5,$6)',args);
     await q('select public.register_client_contact($1,$2,$3,$4,$5,$6)',args);
     assert.equal((await q('select * from public.client_evolution where id=$1',[request])).rows.length,1);
-    assert.equal((await q('select version from public.client_followups where client_id=$1',[client])).rows[0].version,1);
+    assert.equal((await q('select version from public.client_followups where client_id=$1',[client])).rows[0].version,2);
     assert.ok((await q('select ultimo_contato from public.clients where id=$1',[client])).rows[0].ultimo_contato);
     const count=(await q('select count(*)::int n from public.client_evolution')).rows[0].n;
-    await assert.rejects(q('select public.register_client_contact($1,$2,$3,$4,$5,$6)',[client,'Conflict','New','2026-12-10',0,'51000000-0000-0000-0000-000000000002']),/alterad|recarreg/i);
+    await assert.rejects(q('select public.register_client_contact($1,$2,$3,$4,$5,$6)',[client,'Conflict','New','2026-12-10',1,'51000000-0000-0000-0000-000000000002']),/alterad|recarreg/i);
     assert.equal((await q('select count(*)::int n from public.client_evolution')).rows[0].n,count);
   });
 });
 test('private followups and internal tasks never leak to partners or other agencies',async()=>{
-  await as(worker,()=>q('select public.save_client_followup($1,$2,$3,$4)',[personal,'Private task','2026-12-10',0]));
+  await as(worker,()=>q('select public.save_client_followup($1,$2,$3,$4)',[personal,'Private task','2026-12-10',1]));
   await as(owner,async()=>{
     assert.equal((await q('select * from public.client_followups where client_id=$1',[personal])).rows.length,0);
     await q("select public.share_record('client',$1,$2,true)",[client,partner]);
@@ -55,11 +55,11 @@ test('private followups and internal tasks never leak to partners or other agenc
 });
 test('version controls completion; completing never deletes the client or history',async()=>{
   await as(worker,async()=>{
-    await assert.rejects(q('select public.save_client_followup($1,$2,$3,$4)',[client,'Incomplete',null,1]),/data|preench/i);
-    await q('select public.save_client_followup($1,$2,$3,$4)',[client,'',null,1]);
+    await assert.rejects(q('select public.save_client_followup($1,$2,$3,$4)',[client,'Incomplete',null,2]),/data|preench/i);
+    await q('select public.save_client_followup($1,$2,$3,$4)',[client,'',null,2]);
     const row=(await q('select * from public.client_followups where client_id=$1',[client])).rows[0];
-    assert.equal(row.action,'');assert.equal(row.version,2);assert.equal(row.due_on,null);
-    await assert.rejects(q('select public.save_client_followup($1,$2,$3,$4)',[client,'Stale','2026-12-11',1]),/alterad|recarreg/i);
+    assert.equal(row.action,'');assert.equal(row.version,3);assert.equal(row.due_on,null);
+    await assert.rejects(q('select public.save_client_followup($1,$2,$3,$4)',[client,'Stale','2026-12-11',2]),/alterad|recarreg/i);
     assert.equal((await q('select id from public.clients where id=$1',[client])).rows.length,1);
     await assert.rejects(q('delete from public.client_followups where client_id=$1',[client]),/permission denied/);
   });

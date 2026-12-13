@@ -386,7 +386,7 @@ export default function PublicSite() {
                 <span className="text-white font-bold">Atendimento via WhatsApp</span>
               </div>
               <div className="pt-4">
-                <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">CRECI: {broker?.creci || 'Não informado'}</p>
+                {!!broker?.creci?.trim() && <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">CRECI: {broker.creci}</p>}
               </div>
             </div>
           </div>

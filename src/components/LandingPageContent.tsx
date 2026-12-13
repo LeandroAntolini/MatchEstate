@@ -1,6 +1,8 @@
-import { Building2, BedDouble, Car, MapPin, Maximize2, MessageCircle, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Building2, BedDouble, Car, MapPin, Maximize2, MessageCircle, ShieldCheck, UserPlus } from 'lucide-react';
 import { formatCurrency } from '../lib/utils';
 import { PrivateImage } from './PrivateImage';
+import { supabase } from '../integrations/supabase/client';
 
 export type LandingPageProperty = {
   id: string;
@@ -27,6 +29,7 @@ export type LandingPageData = {
   brokerName: string;
   creci: string;
   agencyName: string;
+  pixelId?: string;
   properties: LandingPageProperty[];
 };
 
@@ -51,10 +54,66 @@ function EmptyPhoto({ className = '' }: { className?: string }) {
 }
 
 export default function LandingPageContent({ page, preview = false, privatePhotos = false }: { page: LandingPageData; preview?: boolean; privatePhotos?: boolean }) {
+  const [leadName, setLeadName] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadPropertyId, setLeadPropertyId] = useState('');
+  const [leadError, setLeadError] = useState('');
+  const [leadSent, setLeadSent] = useState(false);
+  const [leadSaving, setLeadSaving] = useState(false);
+  const leadFormRef = useRef<HTMLElement>(null);
   const featured = page.properties[0];
   const featuredPhoto = featured?.photos.find(photo => photo.isPrimary) || featured?.photos[0];
   const canContact = Boolean(page.whatsapp) && (page.published || preview);
   const publicUrl = preview || typeof window === 'undefined' ? '' : window.location.origin + '/lp/' + page.slug;
+
+  const sessionId = () => {
+    let value = sessionStorage.getItem('matchestate-lp-session');
+    if (!value) { value = crypto.randomUUID(); sessionStorage.setItem('matchestate-lp-session', value); }
+    return value;
+  };
+
+  useEffect(() => {
+    if (preview || !page.published) return;
+    const currentSessionId = sessionId();
+    void supabase.rpc('track_broker_landing_page_event', {
+      p_slug: page.slug, p_event_type: 'page_view', p_property_id: null, p_session_id: currentSessionId,
+    });
+    if (page.pixelId && !document.querySelector(`script[data-matchestate-pixel="${page.pixelId}"]`)) {
+      const win = window as typeof window & { fbq?: (...args: unknown[]) => void; _fbq?: unknown };
+      if (!win.fbq) {
+        const fbq: any = function(...args: unknown[]) { if (fbq.callMethod) fbq.callMethod.apply(fbq, args); else fbq.queue.push(args); };
+        fbq.queue = []; fbq.loaded = true; fbq.version = '2.0'; win.fbq = fbq; win._fbq = fbq;
+        const script = document.createElement('script'); script.async = true;
+        script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+        script.dataset.matchestatePixel = page.pixelId;
+        document.head.appendChild(script);
+      }
+      win.fbq?.('init', page.pixelId);
+    }
+    if (page.pixelId) (window as any).fbq?.('track', 'PageView');
+  }, [page.slug, page.published, page.pixelId, preview]);
+
+  const trackEvent = (eventType: 'interest_click' | 'whatsapp_click', propertyId: string | null = null) => {
+    if (preview || !page.published) return;
+    void supabase.rpc('track_broker_landing_page_event', {
+      p_slug: page.slug, p_event_type: eventType, p_property_id: propertyId, p_session_id: sessionId(),
+    });
+  };
+
+  const submitLead = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setLeadError(''); setLeadSaving(true);
+    const params = new URLSearchParams(window.location.search);
+    const { error } = await supabase.rpc('create_broker_landing_page_lead', {
+      p_slug: page.slug, p_nome: leadName.trim(), p_telefone: leadPhone,
+      p_property_id: leadPropertyId || null,
+      p_utm_source: params.get('utm_source'), p_utm_medium: params.get('utm_medium'),
+      p_utm_campaign: params.get('utm_campaign'), p_session_id: sessionId(),
+    });
+    setLeadSaving(false);
+    if (error) { setLeadError(error.message || 'Não foi possível enviar agora. Tente novamente.'); return; }
+    if (page.pixelId) (window as any).fbq?.('track', 'Lead');
+    setLeadSent(true);
+  };
 
   return (
     <main className="min-h-screen bg-[#f5f5f1] text-[#1d2825]">
@@ -68,7 +127,7 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
             </span>
           </a>
           {canContact && (
-            <a href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Encontrei sua LandingPage e gostaria de conversar. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#147d55] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0f6846]">
+            <a onClick={() => trackEvent('whatsapp_click')} href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Encontrei sua LandingPage e gostaria de conversar. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#147d55] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0f6846]">
               <MessageCircle size={17} aria-hidden="true" /> <span className="hidden sm:inline">Fale pelo WhatsApp</span><span className="sm:hidden">WhatsApp</span>
             </a>
           )}
@@ -91,7 +150,7 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
               {page.creci && <><span aria-hidden="true" className="text-[#a0aaa3]">·</span><span>CRECI {page.creci}</span></>}
             </div>
             {canContact ? (
-              <a href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Quero saber mais sobre os imóveis da sua página. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#147d55] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0f6846]">
+              <a onClick={() => trackEvent('whatsapp_click')} href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Quero saber mais sobre os imóveis da sua página. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#147d55] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#0f6846]">
                 <MessageCircle size={18} aria-hidden="true" /> Conversar com o corretor
               </a>
             ) : preview ? (
@@ -142,14 +201,17 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
                       <p className="mt-1 flex items-center gap-1.5 text-sm text-[#68736d]"><MapPin size={15} aria-hidden="true" /> {property.neighborhood}, {property.city}</p>
                       <p className="mt-4 text-xl font-bold tracking-tight text-[#1d2825]">{formatCurrency(property.price)}</p>
                       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#eceeea] pt-3 text-xs font-medium text-[#59655e]">
-                        <span className="inline-flex items-center gap-1.5"><BedDouble size={15} aria-hidden="true" /> {property.bedrooms} quartos</span>
-                        <span className="inline-flex items-center gap-1.5"><Car size={15} aria-hidden="true" /> {property.parking} vagas</span>
+                        <span className="inline-flex items-center gap-1.5"><BedDouble size={15} aria-hidden="true" /> {property.bedrooms} {property.bedrooms === 1 ? 'quarto' : 'quartos'}</span>
+                        <span className="inline-flex items-center gap-1.5"><Car size={15} aria-hidden="true" /> {property.parking} {property.parking === 1 ? 'vaga' : 'vagas'}</span>
                         <span className="inline-flex items-center gap-1.5"><Maximize2 size={15} aria-hidden="true" /> {property.areaM2.toLocaleString('pt-BR')} m²</span>
                       </div>
                       {canContact && (
-                        <a href={whatsappHref(page.whatsapp, message)} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#b8d7c7] px-4 py-3 text-sm font-semibold text-[#147d55] transition-colors hover:bg-[#edf7f1]">
+                        <>
+                        <a onClick={() => { trackEvent('interest_click', property.id); trackEvent('whatsapp_click', property.id); }} href={whatsappHref(page.whatsapp, message)} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#b8d7c7] px-4 py-3 text-sm font-semibold text-[#147d55] transition-colors hover:bg-[#edf7f1]">
                           <MessageCircle size={17} aria-hidden="true" /> Tenho interesse
                         </a>
+                        {!preview && page.published && <button type="button" onClick={() => { setLeadPropertyId(property.id); leadFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#dfe2dc] px-4 py-3 text-sm font-semibold text-[#4e5a54] hover:bg-[#f5f5f1]"><UserPlus size={16} /> Quero receber opções deste imóvel</button>}
+                        </>
                       )}
                     </div>
                   </article>
@@ -161,13 +223,25 @@ export default function LandingPageContent({ page, preview = false, privatePhoto
           )}
         </section>
 
+        {!preview && page.published && <section ref={leadFormRef} aria-labelledby="landing-lead-title" className="mb-12 scroll-mt-6 rounded-2xl border border-[#dfe2dc] bg-white p-5 sm:p-7">
+          <h2 id="landing-lead-title" className="text-xl font-semibold">Quero receber opções</h2>
+          <p className="mt-1 text-sm text-[#68736d]">Deixe seu nome e WhatsApp para o corretor entrar em contato.</p>
+          {leadSent ? <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">Pronto! Seu interesse foi enviado ao corretor.</p> : <form onSubmit={event => void submitLead(event)} className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="min-w-0 space-y-1 text-sm font-medium"><span>Nome</span><input required maxLength={160} value={leadName} onChange={event => setLeadName(event.target.value)} autoComplete="name" className="w-full min-w-0 rounded-lg border border-[#dfe2dc] px-3 py-3 text-sm" /></label>
+            <label className="min-w-0 space-y-1 text-sm font-medium"><span>WhatsApp</span><input required inputMode="tel" autoComplete="tel" maxLength={30} value={leadPhone} onChange={event => setLeadPhone(event.target.value)} placeholder="(27) 99999-9999" className="w-full min-w-0 rounded-lg border border-[#dfe2dc] px-3 py-3 text-sm" /></label>
+            <label className="min-w-0 space-y-1 text-sm font-medium sm:col-span-2"><span>Imóvel de interesse</span><select value={leadPropertyId} onChange={event => setLeadPropertyId(event.target.value)} className="w-full min-w-0 rounded-lg border border-[#dfe2dc] bg-white px-3 py-3 text-sm"><option value="">Toda a seleção</option>{page.properties.map(property => <option key={property.id} value={property.id}>{property.title}</option>)}</select></label>
+            {leadError && <p role="alert" className="text-sm text-rose-700 sm:col-span-2">{leadError}</p>}
+            <button disabled={leadSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#147d55] px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2">{leadSaving ? 'Enviando…' : 'Quero receber opções'}</button>
+          </form>}
+        </section>}
+
         <footer className="flex flex-col gap-5 border-t border-[#dfe2dc] py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-semibold text-[#1d2825]">{page.brokerName}</p>
             <p className="mt-1 text-sm text-[#68736d]">{page.agencyName || 'Consultoria imobiliária'}{page.creci ? ' · CRECI ' + page.creci : ''}</p>
           </div>
           {canContact && (
-            <a href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Encontrei sua página de imóveis. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-[#147d55] hover:text-[#0f6846]">
+            <a onClick={() => trackEvent('whatsapp_click')} href={whatsappHref(page.whatsapp, 'Olá, ' + page.brokerName + '! Encontrei sua página de imóveis. ' + publicUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-[#147d55] hover:text-[#0f6846]">
               <MessageCircle size={17} aria-hidden="true" /> Iniciar conversa no WhatsApp
             </a>
           )}

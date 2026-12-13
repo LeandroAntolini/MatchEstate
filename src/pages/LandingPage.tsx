@@ -7,9 +7,11 @@ import { supabase } from '../integrations/supabase/client';
 import { useAuth } from '../components/AuthProvider';
 import { LandingPageData, LandingPageProperty, default as LandingPageContent } from '../components/LandingPageContent';
 import { PrivateImage } from '../components/PrivateImage';
+import { formatCount } from '../lib/utils';
 
-type PageRecord = { broker_id: string; slug: string; headline: string; intro: string; whatsapp: string; property_ids: string[]; published: boolean };
+type PageRecord = { broker_id: string; slug: string; headline: string; intro: string; whatsapp: string; property_ids: string[]; published: boolean; pixel_id?: string };
 type PropertyRow = { id: string; titulo: string; finalidade: string; tipo: string; preco: number; cidade: string; bairro: string; quartos: number; suites: number; vagas: number; area_util: number; caracteristicas: string[]; fotos: string[]; foto_principal: string };
+type LandingMetric = { property_id: string | null; event_type: string; today_count: number; last_7_days: number; last_30_days: number };
 
 const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 const digits = (value: string) => value.replace(/\D/g, '');
@@ -37,6 +39,24 @@ export default function LandingPage() {
       if (error) throw error;
       return data as PageRecord | null;
     }
+  });
+  const { data: metrics = [] } = useQuery({
+    queryKey: ['broker-landing-page-metrics', user?.id],
+    enabled: !!user && !!page?.published,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_broker_landing_page_metrics');
+      if (error) throw error;
+      return (data ?? []) as LandingMetric[];
+    },
+  });
+  const { data: propertyNames = [] } = useQuery({
+    queryKey: ['landing-property-names', page?.property_ids],
+    enabled: !!user && !!page?.property_ids?.length,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('properties').select('id,titulo').in('id', page!.property_ids);
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const url = page?.published ? window.location.origin + '/lp/' + page.slug : '';
   const copy = async () => {
@@ -73,6 +93,7 @@ export default function LandingPage() {
           <button onClick={() => navigate('/landingpage/editar')} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-secondary px-5 py-3 text-sm font-bold text-white"><Plus size={17} />Criar LandingPage</button>
         </section>
       ) : (
+        <>
         <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
           <div className="grid gap-0 lg:grid-cols-[1fr_300px]">
             <div className="p-6 sm:p-8">
@@ -84,6 +105,23 @@ export default function LandingPage() {
             <div className="flex flex-col justify-between gap-5 bg-[#f5f5f1] p-6 lg:p-7"><div><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-emerald-700 shadow-sm"><Smartphone size={22} /></div><h3 className="mt-4 font-bold text-gray-900">Pronta para compartilhar</h3><p className="mt-2 text-sm leading-6 text-gray-600">Use o link em conversas, redes sociais e na bio do Instagram. Você pode atualizar os imóveis e o texto quando quiser.</p></div><div className="rounded-xl border border-[#dfe2dc] bg-white p-4 text-xs leading-5 text-gray-600"><p className="font-bold text-gray-800">Privacidade</p><p className="mt-1">Ao publicar, os imóveis escolhidos, preços, fotos, nome e CRECI ficam visíveis para qualquer pessoa com o link.</p></div>{page.published && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800">Abrir em nova aba <ArrowUpRight size={16} /></a>}</div>
           </div>
         </section>
+        {page.published && <section aria-label="Métricas da LandingPage" className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-bold text-gray-900">Desempenho da página</h2><p className="mt-1 text-sm text-gray-500">Visualizações e ações registradas na LandingPage.</p></div><div className="flex gap-2 text-[11px] text-gray-500"><span>Hoje</span><span>· 7 dias</span><span>· 30 dias</span></div></div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {(['page_view','lead','whatsapp_click'] as const).map((eventType, index) => {
+              const row = metrics.find(item => item.property_id === null && item.event_type === eventType);
+              const labels = ['Visualizações da página','Leads recebidos','Conversas no WhatsApp'];
+              return <article key={eventType} className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-semibold text-gray-500">{labels[index]}</p><p className="mt-2 text-2xl font-bold text-gray-900">{row?.today_count ?? 0} <span className="text-xs font-medium text-gray-500">hoje</span></p><p className="mt-1 text-xs text-gray-500">7 dias: {row?.last_7_days ?? 0} · 30 dias: {row?.last_30_days ?? 0}</p></article>;
+            })}
+          </div>
+          <div className="mt-5 space-y-2">{page.property_ids.map(propertyId => {
+            const property = propertyNames.find(item => item.id === propertyId);
+            const count = (eventType: string) => metrics.find(item => item.property_id === propertyId && item.event_type === eventType);
+            const interest = count('interest_click'); const whatsapp = count('whatsapp_click'); const leads = count('lead');
+            return <article key={propertyId} className="flex min-w-0 flex-col gap-2 rounded-xl border border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 truncate text-sm font-semibold text-gray-800">{property?.titulo || 'Imóvel selecionado'}</p><p className="shrink-0 text-xs text-gray-500">Interesse {interest?.today_count ?? 0}/{interest?.last_7_days ?? 0}/{interest?.last_30_days ?? 0} · WhatsApp {whatsapp?.today_count ?? 0}/{whatsapp?.last_7_days ?? 0}/{whatsapp?.last_30_days ?? 0} · Leads {leads?.today_count ?? 0}/{leads?.last_7_days ?? 0}/{leads?.last_30_days ?? 0} <span className="text-[10px]">(hoje/7d/30d)</span></p></article>;
+          })}</div>
+        </section>}
+        </>
       )}
     </div>
   );
@@ -97,6 +135,7 @@ export function LandingPageEditor() {
   const [intro, setIntro] = useState('');
   const [slug, setSlug] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [pixelId, setPixelId] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [published, setPublished] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -127,6 +166,7 @@ export function LandingPageEditor() {
     setIntro(existing?.intro || '');
     setSlug(existing?.slug || (slugify(profile?.full_name || 'corretor') + '-' + user!.id.slice(0, 6)));
     setWhatsapp(existing?.whatsapp || '');
+    setPixelId(existing?.pixel_id || '');
     setSelected(existing?.property_ids || []);
     setPublished(existing?.published || false);
     setInitialized(true);
@@ -145,7 +185,8 @@ export function LandingPageEditor() {
     if (publish && !published && !window.confirm('Ao publicar, qualquer pessoa com o link poderá ver seu nome e CRECI, os imóveis selecionados, valores e fotos. Deseja continuar?')) return;
     setSaving(true);
     try {
-      const payload = { broker_id: user.id, slug: slugify(slug), headline: headline.trim(), intro: intro.trim(), whatsapp: digits(whatsapp), property_ids: selected, published: publish ? true : published, updated_at: new Date().toISOString() };
+      if (pixelId && !/^\d{5,20}$/.test(pixelId)) { toast.error('Informe um ID de Pixel Meta válido (somente números).'); return; }
+      const payload = { broker_id: user.id, slug: slugify(slug), headline: headline.trim(), intro: intro.trim(), whatsapp: digits(whatsapp), property_ids: selected, published: publish ? true : published, pixel_id: pixelId.trim(), updated_at: new Date().toISOString() };
       const { error } = await supabase.from('broker_landing_pages').upsert(payload, { onConflict: 'broker_id' });
       if (error) throw error;
       setPublished(payload.published);
@@ -176,16 +217,17 @@ export function LandingPageEditor() {
   if (error || !data) return <div role="alert" className="rounded-2xl bg-white p-6 text-sm text-rose-700">Não foi possível carregar o editor da LandingPage.</div>;
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="min-w-0 space-y-6 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><button onClick={() => navigate('/landingpage')} className="mb-3 text-sm font-semibold text-gray-500 hover:text-gray-900">← Voltar para LandingPage</button><h1 className="text-3xl font-bold tracking-tight text-gray-900">{data.page ? 'Editar LandingPage' : 'Criar LandingPage'}</h1><p className="mt-2 text-sm text-gray-500">Monte sua vitrine, confira a prévia e publique quando estiver pronta.</p></div><div className="flex gap-2"><>{!published && <button disabled={saving} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 disabled:opacity-50"><Save size={16} />Salvar rascunho</button>}<button disabled={saving} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving ? <Loader2 className="animate-spin" size={16} /> : <Globe2 size={16} />}{published ? 'Salvar alterações publicadas' : 'Publicar página'}</button></></div></div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(350px,0.8fr)_minmax(0,1.2fr)]">
-        <div className="space-y-5">
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(350px,0.8fr)_minmax(0,1.2fr)]">
+        <div className="min-w-0 space-y-5">
           <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div><h2 className="font-bold text-gray-900">Apresentação</h2><p className="mt-1 text-xs text-gray-500">Personalize como você aparece para os clientes.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Título principal</span><input maxLength={100} value={headline} onChange={e => setHeadline(e.target.value)} className="w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" /></label>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Apresentação curta</span><textarea maxLength={320} rows={4} value={intro} onChange={e => setIntro(e.target.value)} placeholder="Conte como você ajuda as pessoas a encontrarem um imóvel..." className="w-full resize-y rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" /><span className="block text-right text-xs text-gray-400">{intro.length}/320</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Endereço do link</span><div className="flex items-center overflow-hidden rounded-xl border border-gray-200 focus-within:border-emerald-600"><span className="whitespace-nowrap bg-gray-50 px-3 py-3 text-xs text-gray-500">{window.location.host}/lp/</span><input maxLength={60} value={slug} onChange={e => setSlug(slugify(e.target.value))} className="min-w-0 flex-1 px-3 py-3 text-sm outline-none" /></div><span className="block text-xs text-gray-400">Use letras minúsculas, números e hífen.</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">WhatsApp com DDD</span><input inputMode="tel" value={whatsapp} onChange={e => setWhatsapp(e.target.value)} placeholder="(27) 99999-9999" className="w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600" /></label>
+            <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Pixel do Meta (opcional)</span><input inputMode="numeric" value={pixelId} onChange={e => setPixelId(e.target.value.replace(/\D/g, '').slice(0, 20))} placeholder="ID do Pixel" className="w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600" /><span className="block text-xs text-gray-400">Usado para registrar PageView e Lead na página pública.</span></label>
           </section>
           <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-gray-900">Imóveis da página</h2><p className="mt-1 text-xs text-gray-500">Até 12 imóveis disponíveis que você pode divulgar.</p></div><span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-600">{selected.length}/12</span></div>
@@ -196,7 +238,7 @@ export function LandingPageEditor() {
                 return <label key={property.id} className={'flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors ' + (checked ? 'border-emerald-300 bg-emerald-50/60' : 'border-gray-100 hover:bg-gray-50')}>
                   <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 12} onChange={() => toggle(property.id)} className="h-4 w-4 accent-emerald-700" />
                   {photo ? <PrivateImage src={photo} alt="" className="h-14 w-16 rounded-lg object-cover" /> : <span className="flex h-14 w-16 items-center justify-center rounded-lg bg-gray-100 text-gray-400"><Globe2 size={18} /></span>}
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-gray-900">{property.titulo}</span><span className="mt-1 block truncate text-xs text-gray-500">{property.bairro} · {property.cidade} · {property.quartos} quartos</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-gray-900">{property.titulo}</span><span className="mt-1 block truncate text-xs text-gray-500">{property.bairro} · {property.cidade} · {formatCount(property.quartos, 'quarto')}</span></span>
                   {checked && <Check size={17} className="shrink-0 text-emerald-700" />}
                 </label>;
               }) : <div className="rounded-xl bg-gray-50 p-5 text-sm text-gray-500">Não há imóveis disponíveis para divulgação. Cadastre um imóvel disponível primeiro.</div>}
@@ -204,7 +246,7 @@ export function LandingPageEditor() {
           </section>
           {published && <button disabled={saving} onClick={() => void unpublish()} className="inline-flex items-center gap-2 text-sm font-semibold text-rose-700 hover:text-rose-800"><X size={16} />Retirar página do ar</button>}
         </div>
-        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3"><div><p className="text-sm font-bold text-gray-800">Prévia da página</p><p className="text-xs text-gray-500">Visível só para você enquanto não publicar</p></div><span className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">Desktop e celular</span></div>
           <div className="max-h-[1100px] overflow-auto bg-[#f5f5f1]"><div className="min-h-[600px]">{previewData && <LandingPageContent page={previewData} preview privatePhotos />}</div></div>
         </section>
