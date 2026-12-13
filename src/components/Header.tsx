@@ -347,16 +347,16 @@ export function Header() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-gray-200 bg-gray-100 p-0.5 sm:gap-1 sm:p-1" aria-label="Visão dos dados">
-          <button type="button" aria-pressed={globalViewMode === 'meu'} onClick={() => { if (user?.agencyId) saveViewPreference(user.id, 'meu'); setGlobalViewMode('meu'); }} className={cn('inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'meu' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Lock size={13} />Meus</button>
-          {user?.agencyId && user.role !== 'Parceiro' && <button type="button" aria-pressed={globalViewMode === 'agencia'} onClick={() => { saveViewPreference(user.id, 'agencia'); setGlobalViewMode('agencia'); }} className={cn('inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'agencia' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Building size={13} />Agência</button>}
+        <div className="flex shrink-0 items-center gap-0 rounded-xl border border-gray-200 bg-gray-100 p-0.5 sm:gap-1 sm:p-1" aria-label="Visão dos dados">
+          <button type="button" aria-pressed={globalViewMode === 'meu'} onClick={() => { if (user?.agencyId) saveViewPreference(user.id, 'meu'); setGlobalViewMode('meu'); }} className={cn('inline-flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-[9px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'meu' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Lock size={13} className="h-2.5 w-2.5 sm:h-[13px] sm:w-[13px]" />Meus</button>
+          {user?.agencyId && user.role !== 'Parceiro' && <button type="button" aria-pressed={globalViewMode === 'agencia'} onClick={() => { saveViewPreference(user.id, 'agencia'); setGlobalViewMode('agencia'); }} className={cn('inline-flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-[9px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'agencia' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Building size={13} className="h-2.5 w-2.5 sm:h-[13px] sm:w-[13px]" />Agência</button>}
         </div>
       </div>
 
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 sm:gap-4">
         <button 
           onClick={() => navigate('/notificacoes')}
-          className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
+          className="relative p-1.5 text-gray-500 hover:bg-gray-100 rounded-full transition-colors sm:p-2"
         >
           <Bell size={20} />
           {unreadCount > 0 && (
@@ -366,7 +366,7 @@ export function Header() {
           )}
         </button>
 
-        <div className="h-8 w-px bg-gray-200 mx-1" />
+        <div className="h-8 w-px bg-gray-200 mx-0.5 sm:mx-1" />
 
         <div ref={profileMenuRef} className="relative flex items-center">
           <button type="button" aria-haspopup="menu" aria-expanded={isProfileMenuOpen} onClick={() => setIsProfileMenuOpen(open => !open)} className="flex items-center gap-2 p-1 hover:bg-gray-100 rounded-lg transition-colors group text-left">
