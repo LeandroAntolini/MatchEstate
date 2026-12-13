@@ -4,7 +4,7 @@ import React from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BedDouble, Building2, Car, Loader2, MapPin, Maximize2, MessageCircle, XCircle } from 'lucide-react';
-import { supabase } from '../integrations/supabase/client';
+import { supabase, supabaseConfiguration } from '../integrations/supabase/client';
 import { formatCurrency } from '../lib/utils';
 
 type SharedProperty = {
@@ -30,17 +30,32 @@ export default function PublicClientSelection() {
       const controller = new AbortController();
       const abortFromQuery = () => controller.abort();
       signal.addEventListener('abort', abortFromQuery, { once: true });
-      const timeout = window.setTimeout(() => controller.abort(), 15_000);
+      let timeoutId = 0;
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          controller.abort();
+          reject(new Error('A seleção demorou para responder. Confira sua conexão e tente novamente.'));
+        }, 15_000);
+      });
       try {
-      const { data: result, error: invokeError } = await supabase.functions.invoke('resolve-client-selection', { body: { token }, signal: controller.signal });
-      if (invokeError) throw new Error(invokeError.message || 'Falha ao carregar a seleção.');
-      if (!Array.isArray(result?.properties) || result.properties.length === 0) throw new Error(result?.error || 'Esta seleção não tem imóveis disponíveis.');
-      return result;
+        const request = (async () => {
+          const response = await fetch(`${supabaseConfiguration!.url}/functions/v1/resolve-client-selection`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: supabaseConfiguration!.key },
+            body: JSON.stringify({ token }),
+            signal: controller.signal,
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result?.error || 'Falha ao carregar a seleção.');
+          if (!Array.isArray(result?.properties) || result.properties.length === 0) throw new Error(result?.error || 'Esta seleção não tem imóveis disponíveis.');
+          return result as PublicSelection;
+        })();
+        return await Promise.race([request, timeout]);
       } catch (cause) {
-        if (controller.signal.aborted) throw new Error('A seleção demorou para responder. Confira sua conexão e tente novamente.');
+        if (controller.signal.aborted && !(cause instanceof Error && cause.message.includes('demorou para responder'))) throw new Error('A seleção demorou para responder. Confira sua conexão e tente novamente.');
         throw cause instanceof Error ? cause : new Error('Não foi possível abrir esta seleção.');
       } finally {
-        window.clearTimeout(timeout);
+        window.clearTimeout(timeoutId);
         signal.removeEventListener('abort', abortFromQuery);
       }
     },
