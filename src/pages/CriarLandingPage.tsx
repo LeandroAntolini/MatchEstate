@@ -633,11 +633,14 @@ export default function CriarLandingPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-400 uppercase">Facebook Pixel ID</label>
+              <label className="text-xs font-bold text-gray-400 uppercase">Facebook Pixel ID (opcional)</label>
               <input 
                 type="text" 
+                inputMode="numeric"
+                maxLength={20}
                 value={formData.pixel_id} 
-                onChange={e => setFormData({...formData, pixel_id: e.target.value})}
+                onChange={e => setFormData({...formData, pixel_id: e.target.value.replace(/\D/g, '').slice(0, 20)})}
+                placeholder="Somente números"
                 className="w-full px-5 py-4 bg-gray-50 border-none rounded-2xl font-medium" 
               />
             </div>

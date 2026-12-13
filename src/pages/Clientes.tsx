@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   Users, 
   Plus, 
@@ -10,6 +10,7 @@ import {
   RotateCcw,
   LayoutGrid, 
   List as ListIcon,
+  Columns3,
   Phone,
   Zap,
   ArrowRight,
@@ -23,7 +24,8 @@ import {
   Calendar,
   User,
   History,
-  Globe
+  Globe,
+  AlertTriangle
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
@@ -33,7 +35,7 @@ import { useAppStore } from '../store';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
-import { todayInSaoPaulo } from '../lib/client-followups';
+import { daysSinceLastContact, todayInSaoPaulo } from '../lib/client-followups';
 
 const FUNNEL_STAGES: FunnelStage[] = [
   'Novo Lead', 
@@ -53,6 +55,7 @@ const CLIENT_STAGE_TABS = [
   { id: 'propostas', label: 'Propostas abertas', stages: ['Proposta Enviada', 'Aguardando Resposta', 'Assinando Contrato', 'Finalizando Compra'] },
   { id: 'vendas', label: 'Vendas concluídas', stages: ['Venda Concluída'] },
   { id: 'sem-retorno', label: 'Sem retorno', stages: [] },
+  { id: 'sem-retorno-3dias', label: '+3 dias sem retorno', stages: [] },
   { id: 'perdidos', label: 'Perdidos', stages: ['Perdido / Arquivado'] },
   { id: 'arquivados', label: 'Arquivados', stages: [] },
 ] as const;
@@ -68,9 +71,12 @@ export default function Clientes() {
   const { user, globalViewMode } = useAppStore();
   const queryClient = useQueryClient();
   const { calculateMatchScore } = useMatchCalculator();
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'kanban'>('list');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
+  const [draggedClientId, setDraggedClientId] = useState<string | null>(null);
+  const [dragOverStage, setDragOverStage] = useState<string | null>(null);
+  const cardWasDragged = useRef(false);
 
 
   const { data: clients = [], isLoading, error } = useQuery({
@@ -101,9 +107,9 @@ export default function Clientes() {
 
   const { data: followups = [], isLoading: followupsLoading, error: followupsError } = useQuery({
     queryKey: ['client_followups_for_tabs', user?.id, globalViewMode],
-    enabled: selectedTab.id === 'sem-retorno',
+    enabled: selectedTab.id === 'sem-retorno' || selectedTab.id === 'sem-retorno-3dias' || viewMode === 'kanban',
     queryFn: async () => {
-      const { data, error } = await supabase.from('client_followups').select('client_id, due_on');
+      const { data, error } = await supabase.from('client_followups').select('client_id, due_on, cadence_anchor');
       if (error) throw error;
       return data || [];
     },
@@ -113,6 +119,12 @@ export default function Clientes() {
     const today = todayInSaoPaulo();
     return new Set(followups.filter(item => item.due_on && item.due_on >= today).map(item => item.client_id));
   }, [followups]);
+  const clientsWithoutRecentContact = useMemo(() => {
+    const anchors = new Map(followups.map(item => [item.client_id, item.cadence_anchor]));
+    const today = todayInSaoPaulo();
+    return new Set(clients.filter(client => !TERMINAL_CLIENT_STAGES.has(client.funnel_stage)
+      && daysSinceLastContact(client, anchors.get(client.id), today) > 3).map(client => client.id));
+  }, [clients, followups]);
 
   // Busca imóveis disponíveis para cálculo de matches em tempo real
   const { data: properties = [] } = useQuery({
@@ -150,10 +162,11 @@ export default function Clientes() {
           if (canSeeClient && canSeeProperty) {
             const result = calculateMatchScore(client, property);
             const persisted = persistedMatches.find(m => m.client_id === client.id && m.property_id === property.id);
-            const score = persisted?.score !== undefined ? persisted.score : result.total;
+            if (persisted?.status === 'Descartado') return;
+            const score = result.total;
             const status = persisted?.status || 'Novo';
             
-            if (score >= 50 && status !== 'Terminado') {
+            if (score >= 50 && status !== 'Terminado' && status !== 'Descartado') {
               count++;
             }
           }
@@ -192,6 +205,8 @@ export default function Clientes() {
         matchesStage = true;
       } else if (client.status !== 'Inativo' && selectedTab.id === 'sem-retorno') {
         matchesStage = !TERMINAL_CLIENT_STAGES.has(client.funnel_stage) && !clientsWithUpcomingFollowup.has(client.id);
+      } else if (client.status !== 'Inativo' && selectedTab.id === 'sem-retorno-3dias') {
+        matchesStage = clientsWithoutRecentContact.has(client.id);
       } else if (client.status !== 'Inativo' && selectedTab.id === 'perdidos') {
         matchesStage = selectedTab.stages.some(stage => stage === client.funnel_stage);
       } else if (client.status !== 'Inativo') {
@@ -200,7 +215,42 @@ export default function Clientes() {
 
       return matchesSearch && matchesVisibility && matchesStatus && matchesStage;
     });
-  }, [clients, searchTerm, globalViewMode, statusFilter, user?.id, user?.role, selectedTab, clientsWithUpcomingFollowup]);
+  }, [clients, searchTerm, globalViewMode, statusFilter, user?.id, user?.role, selectedTab, clientsWithUpcomingFollowup, clientsWithoutRecentContact]);
+
+  const kanbanClients = useMemo(() => clients.filter(client => {
+    const matchesSearch = client.nome.toLowerCase().includes(searchTerm.toLowerCase())
+      || (client.telefone && client.telefone.includes(searchTerm));
+    const matchesVisibility = user?.role === 'Parceiro' ? true : globalViewMode === 'meu'
+      ? client.corretor_id === user?.id && client.visibilidade === 'Privado'
+      : client.visibilidade === 'Agencia';
+    return client.status !== 'Inativo' && client.funnel_stage !== 'Perdido / Arquivado' && matchesSearch && matchesVisibility;
+  }), [clients, searchTerm, globalViewMode, user?.id, user?.role]);
+
+  const followupAnchorByClient = useMemo(() => new Map(followups.map(item => [item.client_id, item.cadence_anchor])), [followups]);
+
+  const moveClientStage = useMutation({
+    mutationFn: async ({ clientId, stage }: { clientId: string; stage: FunnelStage }) => {
+      const { error } = await supabase.from('clients').update({ funnel_stage: stage }).eq('id', clientId).select('id').single();
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['client_followups_for_tabs'] }),
+        queryClient.invalidateQueries({ queryKey: ['my_day'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard_indicators'] }),
+      ]);
+      toast.success('Etapa atualizada; retorno D0 reiniciado.');
+    },
+    onError: (moveError: any) => toast.error(`Não foi possível mover o cliente: ${moveError.message}`),
+    onSettled: () => { setDraggedClientId(null); setDragOverStage(null); },
+  });
+
+  const getDaysInStage = (client: any) => {
+    const timestamp = client.funnel_stage_updated_at || client.data_cadastro;
+    const parsed = timestamp ? Date.parse(timestamp) : Date.now();
+    return Number.isFinite(parsed) ? Math.max(0, Math.floor((Date.now() - parsed) / 86_400_000)) : 0;
+  };
 
   const getStatusColor = (stage: string) => {
     switch (stage) {
@@ -217,13 +267,13 @@ export default function Clientes() {
     }
   };
 
-  if (error || (selectedTab.id === 'sem-retorno' && followupsError)) {
+  if (error || ((selectedTab.id === 'sem-retorno' || selectedTab.id === 'sem-retorno-3dias' || viewMode === 'kanban') && followupsError)) {
     return (
       <div className="p-12 text-center bg-white rounded-3xl border border-red-100 max-w-2xl mx-auto mt-10">
         <Users size={48} className="mx-auto text-red-200 mb-4" />
         <h2 className="text-xl font-bold text-gray-900 mb-2">Erro ao carregar clientes</h2>
         <p className="text-gray-500 mb-6">Não foi possível conectar ao banco de dados.</p>
-        <button onClick={() => { void queryClient.invalidateQueries({ queryKey: ['clients'] }); if (selectedTab.id === 'sem-retorno') void queryClient.invalidateQueries({ queryKey: ['client_followups_for_tabs'] }); }} className="px-6 py-2 bg-secondary text-white rounded-xl font-bold">Tentar novamente</button>
+        <button onClick={() => { void queryClient.invalidateQueries({ queryKey: ['clients'] }); if (selectedTab.id === 'sem-retorno' || selectedTab.id === 'sem-retorno-3dias' || viewMode === 'kanban') void queryClient.invalidateQueries({ queryKey: ['client_followups_for_tabs'] }); }} className="px-6 py-2 bg-secondary text-white rounded-xl font-bold">Tentar novamente</button>
       </div>
     );
   }
@@ -250,11 +300,11 @@ export default function Clientes() {
         >Em atendimento</button>
         <button
           aria-pressed={showArchived}
-          onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('aba', 'arquivados'); return next; })}
+          onClick={() => { setViewMode('list'); setSearchParams(current => { const next = new URLSearchParams(current); next.set('aba', 'arquivados'); return next; }); }}
           className={cn('px-4 py-2 rounded-lg border text-sm font-semibold', showArchived && 'bg-primary text-white')}
         >Arquivados</button>
       </div>
-      {!showArchived && (
+      {!showArchived && viewMode !== 'kanban' && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar clientes por etapa">
           {CLIENT_STAGE_TABS.filter(tab => tab.id !== 'arquivados').map(tab => {
             const isSelected = selectedTab.id === tab.id;
@@ -285,22 +335,86 @@ export default function Clientes() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
             <input type="text" placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-9 pr-4 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm" />
           </div>
-          <div className="relative">
+          {viewMode !== 'kanban' && <div className="relative">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="pl-9 pr-8 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm font-medium appearance-none cursor-pointer">
               <option value="Todos">Todos Status</option>
               {FUNNEL_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
             </select>
-          </div>
+          </div>}
         </div>
         <div className="flex bg-gray-50 p-1 rounded-xl">
           <button onClick={() => setViewMode('list')} className={cn("p-1.5 rounded-lg", viewMode === 'list' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><ListIcon size={16} /></button>
           <button onClick={() => setViewMode('grid')} className={cn("p-1.5 rounded-lg", viewMode === 'grid' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><LayoutGrid size={16} /></button>
+          {!showArchived && <button aria-label="Visão Kanban" title="Visão Kanban" onClick={() => { setStatusFilter('Todos'); setSearchParams(current => { const next = new URLSearchParams(current); next.delete('aba'); return next; }); setViewMode('kanban'); }} className={cn("p-1.5 rounded-lg", viewMode === 'kanban' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><Columns3 size={16} /></button>}
         </div>
       </div>
 
-      {isLoading || (selectedTab.id === 'sem-retorno' && followupsLoading) ? (
+      {isLoading || ((selectedTab.id === 'sem-retorno' || selectedTab.id === 'sem-retorno-3dias' || viewMode === 'kanban') && followupsLoading) ? (
         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 text-secondary animate-spin" /></div>
+      ) : viewMode === 'kanban' ? (
+        <div className="-mx-2 overflow-x-auto px-2 pb-4">
+          <div className="flex min-h-[65vh] gap-4">
+            {FUNNEL_STAGES.filter(stage => stage !== 'Perdido / Arquivado').map(stage => {
+              const stageClients = kanbanClients.filter(client => client.funnel_stage === stage);
+              return <section
+                key={stage}
+                aria-label={`${stage}: ${stageClients.length} clientes`}
+                onDragOver={event => { event.preventDefault(); setDragOverStage(stage); }}
+                onDragLeave={() => setDragOverStage(current => current === stage ? null : current)}
+                onDrop={event => {
+                  event.preventDefault();
+                  const clientId = event.dataTransfer.getData('text/plain') || draggedClientId;
+                  setDragOverStage(null);
+                  if (clientId && clients.find(client => client.id === clientId)?.funnel_stage !== stage) moveClientStage.mutate({ clientId, stage });
+                }}
+                className={cn('w-[280px] shrink-0 rounded-2xl border p-3 transition-colors sm:w-[300px]', dragOverStage === stage ? 'border-secondary bg-secondary/5' : 'border-gray-200 bg-gray-50/80')}
+              >
+                <header className="sticky top-0 z-10 mb-3 flex items-center justify-between gap-2 rounded-xl bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
+                  <h2 className="text-xs font-bold text-gray-800">{stage}</h2>
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-black text-gray-600">{stageClients.length}</span>
+                </header>
+                <div className="space-y-3">
+                  {stageClients.map(client => {
+                    const profile = client.perfil_interesse || {};
+                    const types = Array.isArray(profile.tipos) ? profile.tipos.join(', ') : String(profile.tipos || '');
+                    const neighborhoods = Array.isArray(profile.bairros) ? profile.bairros.join(', ') : String(profile.bairros || '');
+                    const interest = profile.descricao_livre || [types, neighborhoods].filter(Boolean).join(' · ') || 'Interesse não informado';
+                    const idleDays = daysSinceLastContact(client, followupAnchorByClient.get(client.id), todayInSaoPaulo());
+                    const daysInStage = getDaysInStage(client);
+                    return <article
+                      key={client.id}
+                      draggable={!moveClientStage.isPending}
+                      onDragStart={event => { cardWasDragged.current = true; setDraggedClientId(client.id); event.dataTransfer.setData('text/plain', client.id); event.dataTransfer.effectAllowed = 'move'; }}
+                      onDragEnd={() => { setDraggedClientId(null); setDragOverStage(null); window.setTimeout(() => { cardWasDragged.current = false; }, 250); }}
+                      onClick={() => { if (cardWasDragged.current) { cardWasDragged.current = false; return; } navigate(`/clientes/${client.id}`); }}
+                      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') navigate(`/clientes/${client.id}`); }}
+                      role="link"
+                      tabIndex={0}
+                      className={cn('cursor-grab rounded-xl border bg-white p-3 shadow-sm transition hover:border-secondary/40 hover:shadow-md active:cursor-grabbing', draggedClientId === client.id && 'opacity-50')}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0"><h3 className="truncate text-sm font-bold text-gray-900">{client.nome}</h3><p className="mt-0.5 truncate text-[11px] text-gray-500">Origem: {client.origem || 'Direto'}</p></div>
+                        <button type="button" aria-label={`Abrir ${client.nome}`} onClick={event => { event.stopPropagation(); navigate(`/clientes/${client.id}`); }} className="rounded p-1 text-gray-400 hover:text-secondary"><ArrowRight size={15} /></button>
+                      </div>
+                      <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-gray-600">{interest}</p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
+                        <span className="rounded-full bg-gray-100 px-2 py-1 font-semibold text-gray-600">{daysInStage} {daysInStage === 1 ? 'dia' : 'dias'} na etapa</span>
+                        {idleDays > 3 && client.funnel_stage !== 'Venda Concluída' && <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 font-bold text-rose-700"><AlertTriangle size={11} /> {idleDays} dias sem retorno</span>}
+                      </div>
+                      <label className="sr-only" htmlFor={`move-client-${client.id}`}>Mover {client.nome} para outra etapa</label>
+                      <select id={`move-client-${client.id}`} value="" disabled={moveClientStage.isPending} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); if (event.target.value) moveClientStage.mutate({ clientId: client.id, stage: event.target.value as FunnelStage }); }} className="mt-3 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs font-semibold text-gray-600 sm:hidden">
+                        <option value="">Mover para…</option>
+                        {FUNNEL_STAGES.filter(nextStage => nextStage !== stage).map(nextStage => <option key={nextStage} value={nextStage}>{nextStage}</option>)}
+                      </select>
+                    </article>;
+                  })}
+                  {stageClients.length === 0 && <p className="rounded-xl border border-dashed border-gray-300 px-3 py-8 text-center text-xs text-gray-400">Nenhum cliente nesta etapa</p>}
+                </div>
+              </section>;
+            })}
+          </div>
+        </div>
       ) : filteredClients.length > 0 ? (
         <div className={cn("grid gap-4", viewMode === 'grid' ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" : "grid-cols-1")}>
           {filteredClients.map((client) => {

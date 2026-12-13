@@ -245,23 +245,23 @@ export default function EditarLandingPage() {
   if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-secondary" size={32} /></div>;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
-      <div className="flex items-center justify-between">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-500 font-bold">
+    <div className="w-full min-w-0 max-w-4xl mx-auto px-1 sm:px-0 space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-500 font-bold self-start shrink-0">
           <ChevronLeft size={20} /> Voltar
         </button>
-        <h1 className="text-2xl font-bold text-gray-900">Editar Landing Page</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 min-w-0 break-words">Editar Landing Page</h1>
         <button 
           onClick={handleSave} 
           disabled={isSaving}
-          className="flex items-center gap-2 px-6 py-2.5 bg-secondary text-white rounded-xl font-bold shadow-lg shadow-secondary/20 disabled:opacity-50"
+          className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 sm:px-6 py-2.5 bg-secondary text-white rounded-xl font-bold shadow-lg shadow-secondary/20 disabled:opacity-50"
         >
           {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
           Salvar Alterações
         </button>
       </div>
 
-      <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm p-8 space-y-10">
+      <div className="min-w-0 bg-white rounded-2xl sm:rounded-[32px] border border-gray-100 shadow-sm p-4 sm:p-8 space-y-8 sm:space-y-10">
         {/* Informações Principais */}
         <section className="space-y-6">
           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 border-b pb-4">
@@ -371,8 +371,8 @@ export default function EditarLandingPage() {
 
                 <div className="space-y-3">
                   {formData.valores_tipologias.map((item, idx) => (
-                    <div key={idx} className="flex gap-4 items-center bg-gray-50 p-4 rounded-2xl border border-gray-100 animate-in slide-in-from-top-2 duration-200">
-                      <div className="flex-1 space-y-1">
+                    <div key={idx} className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center min-w-0 bg-gray-50 p-3 sm:p-4 rounded-2xl border border-gray-100 animate-in slide-in-from-top-2 duration-200">
+                      <div className="w-full min-w-0 flex-1 space-y-1">
                         <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider ml-1">Tipologia / Dormitórios</label>
                         <div className="relative">
                           <BedDouble className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -386,7 +386,7 @@ export default function EditarLandingPage() {
                         </div>
                       </div>
 
-                      <div className="flex-1 space-y-1">
+                      <div className="w-full min-w-0 flex-1 space-y-1">
                         <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider ml-1">Preço (A partir de)</label>
                         <div className="relative">
                           <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -404,7 +404,7 @@ export default function EditarLandingPage() {
                         <button 
                           type="button"
                           onClick={() => handleRemoveTipologia(idx)}
-                          className="p-2 text-gray-400 hover:text-rose-500 mt-5 transition-colors"
+                          className="self-end sm:self-auto p-2 text-gray-400 hover:text-rose-500 transition-colors"
                         >
                           <X size={18} />
                         </button>
@@ -586,11 +586,14 @@ export default function EditarLandingPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-400 uppercase">Facebook Pixel ID</label>
+              <label className="text-xs font-bold text-gray-400 uppercase">Facebook Pixel ID (opcional)</label>
               <input 
                 type="text" 
+                inputMode="numeric"
+                maxLength={20}
                 value={formData.pixel_id} 
-                onChange={e => setFormData({...formData, pixel_id: e.target.value})}
+                onChange={e => setFormData({...formData, pixel_id: e.target.value.replace(/\D/g, '').slice(0, 20)})}
+                placeholder="Somente números"
                 className="w-full px-5 py-4 bg-gray-50 border-none rounded-2xl font-medium" 
               />
             </div>

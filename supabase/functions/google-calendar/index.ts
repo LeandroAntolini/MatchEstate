@@ -69,35 +69,50 @@ async function deleteEvent(accessToken: string, calendarId: string, eventId: str
   if (!response.ok && response.status !== 404) throw new Error('calendar_event_delete_failed');
 }
 
+async function canAccessClient(brokerId: string, client: { id: string; corretor_id: string; agency_id: string | null; visibilidade: string }) {
+  if (client.corretor_id === brokerId && client.visibilidade === 'Privado') return true;
+  if (!client.agency_id || client.visibilidade !== 'Agencia') return false;
+  const { data: membership } = await database.from('agency_members').select('agency_id,role').eq('user_id', brokerId).maybeSingle();
+  if (membership?.agency_id !== client.agency_id) return false;
+  if (['Dono', 'Colaborador'].includes(membership.role ?? '')) return true;
+  if (membership.role !== 'Parceiro') return false;
+  const { data: share } = await database.from('resource_shares').select('client_id').eq('user_id', brokerId)
+    .eq('agency_id', client.agency_id).eq('client_id', client.id).maybeSingle();
+  return !!share;
+}
+
+async function canAccessProperty(brokerId: string, property: { id: string; corretor_id: string; agency_id: string | null; visibilidade: string }) {
+  if (property.corretor_id === brokerId && property.visibilidade === 'Privado') return true;
+  if (!property.agency_id || property.visibilidade !== 'Agencia') return false;
+  const { data: membership } = await database.from('agency_members').select('agency_id,role').eq('user_id', brokerId).maybeSingle();
+  if (membership?.agency_id !== property.agency_id) return false;
+  if (['Dono', 'Colaborador'].includes(membership.role ?? '')) return true;
+  if (membership.role !== 'Parceiro') return false;
+  const { data: share } = await database.from('resource_shares').select('property_id').eq('user_id', brokerId)
+    .eq('agency_id', property.agency_id).eq('property_id', property.id).maybeSingle();
+  return !!share;
+}
+
 async function loadActivity(brokerId: string, kind: 'followup' | 'visit', recordId: string) {
   if (kind === 'followup') {
     const { data, error } = await database.from('client_followups')
-      .select('client_id,action,due_on,clients!inner(id,nome,corretor_id,status)')
-      .eq('client_id', recordId).eq('clients.corretor_id', brokerId).neq('clients.status', 'Inativo').maybeSingle();
+      .select('client_id,action,due_on,clients!inner(id,nome,corretor_id,agency_id,visibilidade,status)')
+      .eq('client_id', recordId).neq('clients.status', 'Inativo').maybeSingle();
     if (error || !data) throw new Error('activity_unavailable');
-    const client = data.clients as { id: string; nome: string; corretor_id: string; status: string };
+    const client = data.clients as { id: string; nome: string; corretor_id: string; agency_id: string | null; visibilidade: string; status: string };
+    if (!await canAccessClient(brokerId, client)) throw new Error('activity_unavailable');
     if (!data.due_on || !data.action) throw new Error('activity_not_schedulable');
     return { kind: 'followup' as const, recordId: data.client_id, action: data.action, dueOn: data.due_on, clientName: client.nome };
   }
 
   const { data, error } = await database.from('client_visits')
-    .select('id,client_id,property_id,scheduled_at,status,clients!inner(id,nome,corretor_id,status),properties!inner(id,titulo,bairro,cidade,corretor_id,agency_id,visibilidade)')
-    .eq('id', recordId).eq('clients.corretor_id', brokerId).maybeSingle();
+    .select('id,client_id,property_id,scheduled_at,status,clients!inner(id,nome,corretor_id,agency_id,visibilidade,status),properties!inner(id,titulo,bairro,cidade,corretor_id,agency_id,visibilidade)')
+    .eq('id', recordId).maybeSingle();
   if (error || !data) throw new Error('activity_unavailable');
-  const client = data.clients as { nome: string; status: string };
+  const client = data.clients as { id: string; nome: string; corretor_id: string; agency_id: string | null; visibilidade: string; status: string };
   const property = data.properties as { id: string; titulo: string; bairro: string; cidade: string; corretor_id: string; agency_id: string | null; visibilidade: string };
-  if (client.status === 'Inativo') throw new Error('activity_unavailable');
-  if (property.corretor_id !== brokerId) {
-    const { data: membership } = await database.from('agency_members').select('agency_id,role').eq('user_id', brokerId).maybeSingle();
-    const staffCanSeeAgency = property.visibilidade === 'Agencia' && membership?.agency_id === property.agency_id && ['Dono', 'Colaborador'].includes(membership?.role ?? '');
-    let explicitlyShared = false;
-    if (!staffCanSeeAgency && property.visibilidade === 'Agencia') {
-      const { data: share } = await database.from('resource_shares').select('property_id').eq('user_id', brokerId)
-        .eq('agency_id', property.agency_id).eq('property_id', property.id).maybeSingle();
-      explicitlyShared = !!share;
-    }
-    if (!staffCanSeeAgency && !explicitlyShared) throw new Error('activity_unavailable');
-  }
+  if (client.status === 'Inativo' || !await canAccessClient(brokerId, client)) throw new Error('activity_unavailable');
+  if (!await canAccessProperty(brokerId, property)) throw new Error('activity_unavailable');
   return {
     kind: 'visit' as const, recordId: data.id, scheduledAt: data.scheduled_at,
     clientName: client.nome, propertyTitle: property.titulo, neighborhood: property.bairro, city: property.cidade,
