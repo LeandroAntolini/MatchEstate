@@ -196,13 +196,20 @@ export default function Imoveis() {
             return (
               <div key={prop.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition-all group flex flex-col">
                 <div className="relative aspect-[16/10] overflow-hidden">
-                  <PrivateImage 
-                    src={prop.foto_principal || 'https://picsum.photos/800/600'} 
-                    alt="" 
-                    className={cn("w-full h-full object-cover group-hover:scale-105 transition-transform duration-500", !hasFullAccess && "blur-[2px]")}
-                  />
-                  {!hasFullAccess && <div className="absolute inset-0 flex items-center justify-center bg-black/10"><Lock size={24} className="text-white" /></div>}
-                  <div className="absolute top-3 left-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/imoveis/${prop.id}`)}
+                    aria-label={`Visualizar detalhes de ${hasFullAccess ? prop.titulo : 'imóvel privado'}`}
+                    className="absolute inset-0 z-0 block h-full w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-secondary"
+                  >
+                    <PrivateImage
+                      src={prop.foto_principal || 'https://picsum.photos/800/600'}
+                      alt=""
+                      className={cn("pointer-events-none h-full w-full object-cover transition-transform duration-500 group-hover:scale-105", !hasFullAccess && "blur-[2px]")}
+                    />
+                  </button>
+                  {!hasFullAccess && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10"><Lock size={24} className="text-white" /></div>}
+                  <div className="pointer-events-none absolute top-3 left-3 flex gap-2">
                     <span className={cn("px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-sm", getStatusColor(prop.status))}>
                       {prop.status}
                     </span>
@@ -287,3 +294,4 @@ export default function Imoveis() {
     </div>
   );
 }
+

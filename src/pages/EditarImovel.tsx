@@ -54,6 +54,8 @@ export default function EditarImovel() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [isUploading, setIsUploading] = useState(false);
+  const [permanentDeleteOpen, setPermanentDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [expectedVersion, setExpectedVersion] = useState<number | null>(null);
   const loadedPropertyId = useRef<string | null>(null);
   const [formData, setFormData] = useState({
@@ -193,6 +195,31 @@ export default function EditarImovel() {
     }
   });
 
+  const permanentDeleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!id || !user) throw new Error('Não foi possível identificar este imóvel.');
+      const { data, error } = await supabase.functions.invoke('delete-property', { body: { propertyId: id } });
+      if (error) {
+        const response = (error as any).context;
+        const payload = await response?.json?.().catch(() => null);
+        throw new Error(payload?.error || error.message || 'Não foi possível excluir o imóvel.');
+      }
+      if (!data?.deleted) throw new Error('O imóvel não foi excluído. Tente novamente.');
+      return data as { deleted: boolean; photosRemoved: boolean; warning: string | null };
+    },
+    onSuccess: async result => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['properties_list'] }),
+        queryClient.invalidateQueries({ queryKey: ['property', id] }),
+        queryClient.invalidateQueries({ queryKey: ['my_day_visits'] }),
+      ]);
+      if (result.photosRemoved && !result.warning) toast.success('Imóvel e fotos excluídos permanentemente.');
+      else toast.error(result.warning || 'Imóvel excluído, mas não foi possível confirmar a remoção de todas as fotos.');
+      navigate('/imoveis');
+    },
+    onError: (error: any) => toast.error(error.message || 'Não foi possível excluir o imóvel.')
+  });
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0 || !user) return;
@@ -253,20 +280,53 @@ export default function EditarImovel() {
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-20">
       <div className="flex items-center justify-between">
         <button onClick={() => navigate('/imoveis')} className="flex items-center gap-2 text-gray-500 font-bold"><ChevronLeft size={20} /> Voltar</button>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
           <button 
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
-            className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 text-rose-600 rounded-xl font-bold hover:bg-rose-100 transition-all disabled:opacity-50"
+            className="flex min-h-10 items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-600 transition-all hover:bg-rose-100 disabled:opacity-50 sm:px-4 sm:py-2.5"
           >
             {deleteMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <Trash2 size={18} />}
-            Arquivar Imóvel
+            Arquivar
+          </button>
+          <button
+            type="button"
+            onClick={() => { setDeleteConfirmation(''); setPermanentDeleteOpen(true); }}
+            disabled={permanentDeleteMutation.isPending}
+            className="flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 px-3 py-2 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50 sm:px-4 sm:py-2.5"
+          >
+            <Trash2 size={18} /> Excluir
           </button>
           <button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending || isUploading || !expectedVersion} className="flex items-center gap-2 px-6 py-2.5 bg-secondary text-white rounded-xl font-bold shadow-lg shadow-secondary/20 disabled:opacity-50">
             {updateMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />} Salvar
           </button>
         </div>
       </div>
+
+      {permanentDeleteOpen && <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4" onMouseDown={event => { if (event.target === event.currentTarget && !permanentDeleteMutation.isPending) setPermanentDeleteOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="delete-property-title" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+          <div className="space-y-2">
+            <h2 id="delete-property-title" className="text-lg font-bold text-gray-900">Excluir imóvel permanentemente?</h2>
+            <p className="text-sm text-gray-600">Esta ação apaga o cadastro e suas fotos da Storage. Seleções públicas que incluam este imóvel serão revogadas e ele será removido das LandingPages.</p>
+            <p className="text-sm font-semibold text-rose-700">A exclusão não pode ser desfeita. Se houver visitas registradas, o sistema vai impedir a exclusão para preservar o histórico; nesse caso, arquive o imóvel.</p>
+          </div>
+          <label htmlFor="confirm-property-delete" className="block text-sm font-medium text-gray-700">Digite <span className="font-bold">EXCLUIR</span> para confirmar</label>
+          <input
+            id="confirm-property-delete"
+            autoComplete="off"
+            value={deleteConfirmation}
+            onChange={event => setDeleteConfirmation(event.target.value)}
+            disabled={permanentDeleteMutation.isPending}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
+          />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setPermanentDeleteOpen(false)} disabled={permanentDeleteMutation.isPending} className="min-h-10 rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-700 disabled:opacity-50">Cancelar</button>
+            <button type="button" onClick={() => permanentDeleteMutation.mutate()} disabled={permanentDeleteMutation.isPending || deleteConfirmation.trim().toUpperCase() !== 'EXCLUIR'} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50">
+              {permanentDeleteMutation.isPending && <Loader2 className="animate-spin" size={16} />} Excluir definitivamente
+            </button>
+          </div>
+        </section>
+      </div>}
 
       <div className="bg-white rounded-[40px] border border-gray-100 shadow-xl p-8 space-y-10">
         <section className="space-y-6">
@@ -450,3 +510,4 @@ export default function EditarImovel() {
     </div>
   );
 }
+
