@@ -44,7 +44,7 @@ export default function Agencias() {
     queryKey: ['agency_members', user.id, agency?.id],
     queryFn: async () => {
       const { data, error } = await supabase.from('agency_members')
-        .select('user_id, role, profiles:user_id(full_name, creci, telefone)')
+        .select('user_id, role, profiles:user_id(full_name, creci, telefone, avatar_url)')
         .eq('agency_id', agency.id).order('created_at');
       if (error) throw error;
       return data;
@@ -210,7 +210,14 @@ export default function Agencias() {
             const name = member.profiles?.full_name || 'Integrante';
             const whatsappNumber = getWhatsappNumber(member.profiles?.telefone);
             return <li key={member.user_id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={member.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${member.user_id}`}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-8 w-8 shrink-0 rounded-full border border-gray-200 object-cover"
+                />
+                <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium">{name}{member.user_id === user.id ? ' (você)' : ''}</p>
                   {member.user_id !== user.id && (whatsappNumber ? (
@@ -236,6 +243,7 @@ export default function Agencias() {
                   ))}
                 </div>
                 <p className="text-sm text-gray-600">{roleLabels[member.role]}</p>
+                </div>
               </div>
               {isOwner && member.role !== 'Dono' && <button className="text-red-700 px-3 py-2 border border-red-200 rounded-lg disabled:opacity-50" disabled={pending} onClick={() => {
                 if (window.confirm('Remover este vínculo e revogar o acesso à imobiliária?')) action.mutate({ rpc: 'remove_agency_member', args: { p_agency_id: agency.id, p_user_id: member.user_id } });
@@ -261,3 +269,4 @@ export default function Agencias() {
     </>}
   </div>;
 }
+
