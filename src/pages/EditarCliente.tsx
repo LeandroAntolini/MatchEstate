@@ -5,7 +5,6 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../integrations/supabase/client';
 import { 
   ChevronLeft, 
@@ -25,7 +24,6 @@ import {
 import { cn } from '../lib/utils';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
-import { normalizeWhatsAppNumber } from '../lib/simple-client';
 
 const FUNNEL_STAGES: FunnelStage[] = [
   'Novo Lead', 
@@ -47,7 +45,6 @@ const CARACTERISTICAS_OPCOES = [
 export default function EditarCliente() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const cache = useQueryClient();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [originalForm, setOriginalForm] = useState('');
@@ -56,8 +53,6 @@ export default function EditarCliente() {
     nome: '',
     telefone: '',
     email: '',
-    instagramHandle: '',
-    instagramPostUrl: '',
     origem: 'Direto',
     campanha: '',
     funnelStage: 'Novo Lead' as FunnelStage,
@@ -104,8 +99,6 @@ export default function EditarCliente() {
         nome: data.nome,
         telefone: data.telefone || '',
         email: data.email || '',
-        instagramHandle: data.instagram_handle || '',
-        instagramPostUrl: data.instagram_post_url || '',
         origem: data.origem || 'Direto',
         campanha: data.campanha || '',
         funnelStage: data.funnel_stage || 'Novo Lead',
@@ -141,25 +134,17 @@ export default function EditarCliente() {
 
   const handleSave = async () => {
     if (saving) return;
-    const normalizedPhone = normalizeWhatsAppNumber(formData.telefone);
-    if (!normalizedPhone) { toast.error('Informe um WhatsApp válido com DDD.'); return; }
-    const instagramHandle = formData.instagramHandle.trim().replace(/^@+/, '');
-    const instagramPostUrl = formData.instagramPostUrl.trim();
-    if (instagramHandle && !/^[a-zA-Z0-9._]{1,30}$/.test(instagramHandle)) { toast.error('Confira o @ do Instagram.'); return; }
-    if (instagramPostUrl && (!/^https?:\/\//i.test(instagramPostUrl) || instagramPostUrl.length > 2000)) { toast.error('Informe um link válido do post ou reel.'); return; }
     setSaving(true);
     try {
-      if (!await confirmDuplicateClient(normalizedPhone, formData.email, id)) return;
+      if (!await confirmDuplicateClient(formData.telefone, formData.email, id)) return;
       const orcamentoClean = parseFloat(formData.orcamentoMax.replace(/\D/g, '')) / 100;
       
       const { data: currentClient } = await supabase.from('clients').select('perfil_interesse').eq('id', id).single();
       
       const updates = {
         nome: formData.nome,
-        telefone: normalizedPhone,
+        telefone: formData.telefone,
         email: formData.email,
-        instagram_handle: instagramHandle || null,
-        instagram_post_url: instagramPostUrl || null,
         origem: formData.origem,
         campanha: formData.campanha,
         funnel_stage: formData.funnelStage,
@@ -188,11 +173,6 @@ export default function EditarCliente() {
 
       if (error) throw error;
       markSaved();
-      await cache.invalidateQueries({ queryKey: ['clients'] });
-      await cache.invalidateQueries({ queryKey: ['client', id] });
-      await cache.invalidateQueries({ queryKey: ['client_followup', id] });
-      await cache.invalidateQueries({ queryKey: ['my_day'] });
-      await cache.invalidateQueries({ queryKey: ['dashboard_indicators'] });
       toast.success('Cliente atualizado!');
       navigate('/clientes');
     } catch (e: any) {
@@ -258,14 +238,10 @@ export default function EditarCliente() {
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-1.5"><label className="text-xs font-bold text-gray-400 uppercase">@ do Instagram</label><input type="text" maxLength={80} value={formData.instagramHandle} onChange={e => setFormData({...formData, instagramHandle: e.target.value})} placeholder="@usuario" className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-medium" /></div>
-            <div className="space-y-1.5"><label className="text-xs font-bold text-gray-400 uppercase">Link do post/reel de origem</label><input type="url" maxLength={2000} value={formData.instagramPostUrl} onChange={e => setFormData({...formData, instagramPostUrl: e.target.value})} placeholder="https://www.instagram.com/reel/..." className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-medium" /></div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-400 uppercase">Origem</label>
               <select value={formData.origem} onChange={e => setFormData({...formData, origem: e.target.value})} className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 font-medium appearance-none">
-                <option>Direto</option><option>Instagram</option><option>Facebook</option><option>Google</option><option>Indicação</option><option>Portal</option><option>Imobiliária</option><option>WhatsApp</option><option>LandingPage</option><option>Placa</option><option>TikTok</option>
+                <option>Direto</option><option>Instagram</option><option>Facebook</option><option>Google</option><option>Indicação</option><option>Portal</option><option>Imobiliária</option>
               </select>
             </div>
             <div className="space-y-1.5">

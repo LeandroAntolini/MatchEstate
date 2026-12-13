@@ -62,7 +62,6 @@ export default function EditarImovel() {
     tipo: 'Apartamento' as PropertyType,
     finalidade: 'Venda' as 'Venda' | 'Aluguel',
     preco: '',
-    comissaoPercentual: '0',
     status: 'Disponível' as PropertyStatus,
     endereco: '',
     bairro: '',
@@ -105,7 +104,6 @@ export default function EditarImovel() {
           tipo: data.tipo as PropertyType,
           finalidade: (data.finalidade as any) || 'Venda',
           preco: maskCurrency((data.preco * 100).toString()),
-          comissaoPercentual: String(data.comissao_percentual ?? 0),
           status: data.status as PropertyStatus,
           endereco: data.endereco || '',
           bairro: data.bairro || '',
@@ -142,7 +140,6 @@ export default function EditarImovel() {
         tipo: formData.tipo,
         finalidade: formData.finalidade,
         preco: precoClean || 0,
-        comissao_percentual: Number(formData.comissaoPercentual) || 0,
         status: formData.status,
         endereco: formData.endereco,
         bairro: formData.bairro,
@@ -306,11 +303,6 @@ export default function EditarImovel() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-400 uppercase">Comissão prevista (%)</label>
-              <div className="relative"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={formData.comissaoPercentual} onChange={e => setFormData({...formData, comissaoPercentual: e.target.value})} className="w-full rounded-2xl border-none bg-gray-50 px-5 py-4 pr-12 font-medium outline-none focus:ring-2 focus:ring-secondary/20" /><span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400">%</span></div>
-              <p className="text-[11px] text-gray-400">Usada para estimar a comissão de propostas neste imóvel.</p>
-            </div>
-            <div className="space-y-1.5">
               <label className="text-xs font-bold text-gray-400 uppercase">Status</label>
               <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as PropertyStatus})} className="w-full px-5 py-4 bg-gray-50 border-none rounded-2xl appearance-none font-medium">
                 {['Disponível', 'Reservado', 'Vendido', 'Locação'].map(s => <option key={s} value={s}>{s}</option>)}
@@ -429,7 +421,7 @@ export default function EditarImovel() {
               <input type="number" value={formData.andar} onChange={e => setFormData({...formData, andar: e.target.value})} className="w-full px-5 py-3 bg-gray-50 border-none rounded-xl text-xs font-bold" />
             </div>
             <div className="space-y-3">
-              <label className="text-xs font-bold text-gray-400 uppercase">Posição</label>
+              <label className="text-xs font-bold text-gray-400 uppercase">Lazer</label>
               <div className="flex gap-2">
                 {['Térreo', 'Cobertura'].map(l => (
                   <button key={l} type="button" onClick={() => setFormData({...formData, lazerLocalizacao: formData.lazerLocalizacao === l ? '' : l as any})} className={cn("flex-1 py-3 rounded-xl text-xs font-bold border transition-all", formData.lazerLocalizacao === l ? "bg-secondary text-white border-secondary" : "bg-gray-50 text-gray-500 border-transparent")}>{l}</button>

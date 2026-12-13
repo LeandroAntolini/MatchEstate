@@ -12,7 +12,6 @@ import {
   Shield,
   Settings,
   Bell,
-  MessageSquare,
 } from 'lucide-react';
 import { useAppStore } from '../store';
 import { supabase } from '../integrations/supabase/client';
@@ -20,15 +19,13 @@ import { useMutation } from '@tanstack/react-query';
 import { cn } from '../lib/utils';
 import { useAuth } from '../components/AuthProvider';
 import toast from 'react-hot-toast';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ClientMessageTemplates } from '../components/ClientMessageTemplates';
+import { Link } from 'react-router-dom';
 
 const ESTADOS = [
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
 ];
 
 export default function Configuracoes() {
-  const [searchParams] = useSearchParams();
   const { user: storeUser } = useAppStore();
   const { user: authUser, refreshProfile } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,13 +33,6 @@ export default function Configuracoes() {
   const [activeSection, setActiveSection] = useState('perfil');
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-
-  useEffect(() => {
-    const requestedSection = searchParams.get('secao');
-    if (requestedSection && ['perfil', 'matching', 'seguranca', 'notificacoes', 'mensagens'].includes(requestedSection)) {
-      setActiveSection(requestedSection);
-    }
-  }, [searchParams]);
 
   const [formData, setFormData] = useState({
     nome: '',
@@ -127,14 +117,14 @@ export default function Configuracoes() {
           <p className="text-gray-500 text-sm">Personalize seu perfil e vínculos profissionais.</p>
             <Link to="/integracoes" className="inline-block mt-3 text-secondary underline">Assistentes de IA e integrações</Link>
         </div>
-        {activeSection === 'perfil' && <button
+        <button 
           onClick={() => saveMutation.mutate()} 
           disabled={isSaving} 
           className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-secondary text-white rounded-xl font-bold text-sm shadow-lg shadow-secondary/20 hover:bg-secondary/90 transition-all disabled:opacity-50"
         >
           {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
           Salvar Alterações
-        </button>}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -144,7 +134,6 @@ export default function Configuracoes() {
             { id: 'matching', label: 'Preferências', icon: Settings },
             { id: 'seguranca', label: 'Segurança', icon: Shield },
             { id: 'notificacoes', label: 'Notificações', icon: Bell },
-            { id: 'mensagens', label: 'Modelos de mensagem', icon: MessageSquare },
           ].map((s) => (
             <button 
               key={s.id} 
@@ -275,7 +264,7 @@ export default function Configuracoes() {
             </div>
           )}
           
-          {activeSection === 'mensagens' ? <ClientMessageTemplates /> : activeSection !== 'perfil' && (
+          {activeSection !== 'perfil' && (
             <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-20 text-center">
               <Settings className="mx-auto text-gray-200 mb-4" size={48} />
               <h3 className="text-lg font-bold text-gray-900">Em breve</h3>

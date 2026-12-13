@@ -12,10 +12,6 @@ export function formatCurrency(value: number) {
   }).format(value);
 }
 
-export function formatCount(value: number, singular: string, plural = `${singular}s`) {
-  return `${value} ${value === 1 ? singular : plural}`;
-}
-
 export function formatDate(date: string | Date) {
   const d = typeof date === 'string' ? new Date(date) : date;
   return new Intl.DateTimeFormat('pt-BR').format(d);

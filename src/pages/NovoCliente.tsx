@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../integrations/supabase/client';
 import { useAppStore } from '../store';
 import { DuplicateClientNotice } from '../components/DuplicateClientNotice';
-import { findDuplicateClients } from '../lib/client-attendance';
+import { confirmDuplicateClient } from '../lib/client-attendance';
 import { prepareSimpleClient } from '../lib/simple-client';
 import type { SimpleClientInput } from '../lib/simple-client';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -17,7 +17,7 @@ export default function NovoCliente() {
   const cache = useQueryClient();
   const user = useAppStore(state => state.user);
   const canUseAgency = !!user?.agencyId && ['Dono', 'Colaborador'].includes(user.role);
-  const [form, setForm] = useState<SimpleClientInput>({ nome: '', telefone: '', email: '', tipo: '', finalidade: '', orcamento: '', cidade: '', bairros: '', origem: 'Direto', visibilidade: canUseAgency ? 'Agencia' : 'Privado', instagramHandle: '', instagramPostUrl: '' });
+  const [form, setForm] = useState<SimpleClientInput>({ nome: '', telefone: '', email: '', tipo: '', finalidade: '', orcamento: '', cidade: '', bairros: '', origem: 'Direto', visibilidade: canUseAgency ? 'Agencia' : 'Privado' });
   const initial = useRef(JSON.stringify(form));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -30,11 +30,7 @@ export default function NovoCliente() {
     setSaving(true);
     try {
       const values = prepareSimpleClient(form);
-      const duplicates = await findDuplicateClients(values.telefone, values.email);
-      if (duplicates.length) {
-        setError('Já existe um cadastro com este WhatsApp ou email. Abra a ficha existente antes de continuar.');
-        return;
-      }
+      if (!await confirmDuplicateClient(values.telefone, values.email)) return;
       const { data, error } = await supabase.from('clients').insert(values).select('id').single();
       if (error) throw new Error('Não foi possível confirmar o cadastro. Seus dados foram mantidos; confira os possíveis duplicados antes de tentar novamente.');
       markSaved();
@@ -61,9 +57,7 @@ export default function NovoCliente() {
           <div><label htmlFor="client-budget" className="block text-sm mb-1">Orçamento máximo</label><input id="client-budget" inputMode="numeric" value={form.orcamento} onChange={e => { const digits = e.target.value.replace(/\D/g, ''); change('orcamento', digits ? new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'}).format(Number(digits) / 100) : ''); }} className={field} /></div>
           <div><label htmlFor="client-city" className="block text-sm mb-1">Cidade de interesse</label><input id="client-city" maxLength={160} value={form.cidade} onChange={e => change('cidade', e.target.value)} className={field} /></div>
           <div><label htmlFor="client-neighborhoods" className="block text-sm mb-1">Bairros (separados por vírgula)</label><input id="client-neighborhoods" maxLength={1000} value={form.bairros} onChange={e => change('bairros', e.target.value)} className={field} /></div>
-          <div><label htmlFor="client-source" className="block text-sm mb-1">Origem do contato</label><select id="client-source" value={form.origem} onChange={e => change('origem', e.target.value)} className={field}>{['Direto', 'Instagram', 'Facebook', 'Google', 'Indicação', 'Portal', 'Imobiliária', 'WhatsApp', 'LandingPage', 'Placa', 'TikTok'].map(x => <option key={x}>{x}</option>)}</select></div>
-          <div><label htmlFor="client-instagram-handle" className="block text-sm mb-1">@ do Instagram (opcional)</label><input id="client-instagram-handle" maxLength={80} value={form.instagramHandle || ''} onChange={e => change('instagramHandle', e.target.value)} placeholder="@usuario" className={field} /></div>
-          <div><label htmlFor="client-instagram-post" className="block text-sm mb-1">Link do post/reel de origem (opcional)</label><input id="client-instagram-post" type="url" maxLength={2000} value={form.instagramPostUrl || ''} onChange={e => change('instagramPostUrl', e.target.value)} placeholder="https://www.instagram.com/reel/..." className={field} /></div>
+          <div><label htmlFor="client-source" className="block text-sm mb-1">Origem do contato</label><select id="client-source" value={form.origem} onChange={e => change('origem', e.target.value)} className={field}>{['Direto', 'Instagram', 'Facebook', 'Google', 'Indicação', 'Portal', 'Imobiliária'].map(x => <option key={x}>{x}</option>)}</select></div>
         </div></details>
         {canUseAgency ? <div><label htmlFor="client-scope" className="block text-sm font-semibold mb-1">Visibilidade do cadastro</label><select id="client-scope" value={form.visibilidade} onChange={e => change('visibilidade', e.target.value)} className={field}><option value="Agencia">Equipe da imobiliária</option><option value="Privado">Somente eu</option></select></div> : <p className="text-sm text-gray-500">Cadastro pessoal, visível somente para você.</p>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

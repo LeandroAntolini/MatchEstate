@@ -26,7 +26,7 @@ import {
   ClipboardList,
   ArrowLeft
 } from 'lucide-react';
-import { cn, formatCount, formatCurrency } from '../lib/utils';
+import { cn, formatCurrency } from '../lib/utils';
 import toast from 'react-hot-toast';
 
 const OPCOES_QUARTOS = ['Studio', '1 Quarto', '2 Quartos', '3 Quartos', '4+ Quartos'];
@@ -134,15 +134,15 @@ export default function PublicImovelDetalhes() {
   const hasTipologias = Object.keys(tipologias).length > 0;
 
   // Dinâmico: Dorms, Vagas, Area
-  let dormsDisplay = `${formatCount(Number(property.quartos) || 0, 'quarto')} (${formatCount(Number(property.suites) || 0, 'suíte')})`;
-  let vagasDisplay = formatCount(Number(property.vagas) || 0, 'vaga');
+  let dormsDisplay = `${property.quartos} (${property.suites} Suítes)`;
+  let vagasDisplay = `${property.vagas} Vagas`;
   let areaDisplay = `${property.area_util} m²`;
 
   if (hasTipologias) {
     const roomNumbers = Object.keys(tipologias).map(k => k.toLowerCase().includes('studio') ? 1 : (parseInt(k.match(/\d+/)?.[0] || '0'))).filter(n => n > 0);
-    if (roomNumbers.length > 0) dormsDisplay = Math.min(...roomNumbers) === Math.max(...roomNumbers) ? formatCount(Math.min(...roomNumbers), 'quarto') : `${Math.min(...roomNumbers)} a ${Math.max(...roomNumbers)} quartos`;
+    if (roomNumbers.length > 0) dormsDisplay = Math.min(...roomNumbers) === Math.max(...roomNumbers) ? `${Math.min(...roomNumbers)} Quartos` : `${Math.min(...roomNumbers)} a ${Math.max(...roomNumbers)} Quartos`;
     const vagasValues = Object.values(tipologias).map((t: any) => parseInt(t.vagas) || 0);
-    if (vagasValues.length > 0) vagasDisplay = Math.min(...vagasValues) === Math.max(...vagasValues) ? formatCount(Math.min(...vagasValues), 'vaga') : `${Math.min(...vagasValues)} a ${Math.max(...vagasValues)} vagas`;
+    if (vagasValues.length > 0) vagasDisplay = Math.min(...vagasValues) === Math.max(...vagasValues) ? `${Math.min(...vagasValues)} Vagas` : `${Math.min(...vagasValues)} a ${Math.max(...vagasValues)} Vagas`;
     const areaValues = Object.values(tipologias).map((t: any) => parseFloat(t.area_util) || 0).filter(a => a > 0);
     if (areaValues.length > 0) areaDisplay = Math.min(...areaValues) === Math.max(...areaValues) ? `${Math.min(...areaValues)} m²` : `${Math.min(...areaValues)} a ${Math.max(...areaValues)} m²`;
   }

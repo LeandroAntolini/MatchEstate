@@ -8,7 +8,7 @@ import { useAuth } from '../components/AuthProvider';
 import { LandingPageData, LandingPageProperty, default as LandingPageContent } from '../components/LandingPageContent';
 import { PrivateImage } from '../components/PrivateImage';
 
-type PageRecord = { broker_id: string; slug: string; headline: string; intro: string; whatsapp: string; property_ids: string[]; published: boolean; pixel_id?: string };
+type PageRecord = { broker_id: string; slug: string; headline: string; intro: string; whatsapp: string; property_ids: string[]; published: boolean };
 type PropertyRow = { id: string; titulo: string; finalidade: string; tipo: string; preco: number; cidade: string; bairro: string; quartos: number; suites: number; vagas: number; area_util: number; caracteristicas: string[]; fotos: string[]; foto_principal: string };
 
 const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
@@ -97,7 +97,6 @@ export function LandingPageEditor() {
   const [intro, setIntro] = useState('');
   const [slug, setSlug] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [pixelId, setPixelId] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [published, setPublished] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -128,7 +127,6 @@ export function LandingPageEditor() {
     setIntro(existing?.intro || '');
     setSlug(existing?.slug || (slugify(profile?.full_name || 'corretor') + '-' + user!.id.slice(0, 6)));
     setWhatsapp(existing?.whatsapp || '');
-    setPixelId(existing?.pixel_id || '');
     setSelected(existing?.property_ids || []);
     setPublished(existing?.published || false);
     setInitialized(true);
@@ -147,8 +145,7 @@ export function LandingPageEditor() {
     if (publish && !published && !window.confirm('Ao publicar, qualquer pessoa com o link poderá ver seu nome e CRECI, os imóveis selecionados, valores e fotos. Deseja continuar?')) return;
     setSaving(true);
     try {
-      if (pixelId && !/^\d{5,20}$/.test(pixelId)) { toast.error('Informe um ID de Pixel Meta válido (somente números).'); return; }
-      const payload = { broker_id: user.id, slug: slugify(slug), headline: headline.trim(), intro: intro.trim(), whatsapp: digits(whatsapp), property_ids: selected, published: publish ? true : published, pixel_id: pixelId.trim(), updated_at: new Date().toISOString() };
+      const payload = { broker_id: user.id, slug: slugify(slug), headline: headline.trim(), intro: intro.trim(), whatsapp: digits(whatsapp), property_ids: selected, published: publish ? true : published, updated_at: new Date().toISOString() };
       const { error } = await supabase.from('broker_landing_pages').upsert(payload, { onConflict: 'broker_id' });
       if (error) throw error;
       setPublished(payload.published);
@@ -189,7 +186,6 @@ export function LandingPageEditor() {
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Apresentação curta</span><textarea maxLength={320} rows={4} value={intro} onChange={e => setIntro(e.target.value)} placeholder="Conte como você ajuda as pessoas a encontrarem um imóvel..." className="w-full resize-y rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" /><span className="block text-right text-xs text-gray-400">{intro.length}/320</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Endereço do link</span><div className="flex items-center overflow-hidden rounded-xl border border-gray-200 focus-within:border-emerald-600"><span className="whitespace-nowrap bg-gray-50 px-3 py-3 text-xs text-gray-500">{window.location.host}/lp/</span><input maxLength={60} value={slug} onChange={e => setSlug(slugify(e.target.value))} className="min-w-0 flex-1 px-3 py-3 text-sm outline-none" /></div><span className="block text-xs text-gray-400">Use letras minúsculas, números e hífen.</span></label>
             <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">WhatsApp com DDD</span><input inputMode="tel" value={whatsapp} onChange={e => setWhatsapp(e.target.value)} placeholder="(27) 99999-9999" className="w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600" /></label>
-            <label className="block space-y-1.5"><span className="text-xs font-bold text-gray-600">Pixel do Meta (opcional)</span><input inputMode="numeric" value={pixelId} onChange={e => setPixelId(e.target.value.replace(/\D/g, '').slice(0, 20))} placeholder="ID do Pixel" className="w-full rounded-xl border border-gray-200 px-3.5 py-3 text-sm outline-none focus:border-emerald-600" /><span className="block text-xs text-gray-400">Usado para registrar PageView e Lead na página pública.</span></label>
           </section>
           <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-gray-900">Imóveis da página</h2><p className="mt-1 text-xs text-gray-500">Até 12 imóveis disponíveis que você pode divulgar.</p></div><span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-600">{selected.length}/12</span></div>

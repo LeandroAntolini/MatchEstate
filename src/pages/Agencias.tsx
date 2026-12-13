@@ -8,7 +8,7 @@ import { useAppStore } from '../store';
 
 const inputClass = 'w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-secondary';
 const buttonClass = 'px-4 py-2 rounded-lg bg-secondary text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed';
-const roleLabels = { Dono: 'Responsável', Colaborador: 'Colaborador(a)', Parceiro: 'Parceiro(a)' };
+const roleLabels = { Dono: 'Proprietária', Colaborador: 'Colaboradora', Parceiro: 'Parceira' };
 
 function getWhatsappNumber(value?: string | null) {
   const raw = value?.trim() || '';
@@ -252,8 +252,8 @@ export default function Agencias() {
         <h2 className="text-lg font-bold flex items-center gap-2"><Mail size={20} aria-hidden="true" /> Convidar integrante</h2>
         <form className="space-y-4" onSubmit={e => { e.preventDefault(); action.mutate({ rpc: 'invite_agency_member', args: { p_agency_id: agency.id, p_email: email.trim(), p_role: role } }); }}>
           <div><label className="block font-medium mb-1" htmlFor="invite-email">Email da corretora</label><input id="invite-email" className={inputClass} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} required disabled={pending} /></div>
-              <div><label className="block font-medium mb-1" htmlFor="invite-role">Vínculo</label><select id="invite-role" className={inputClass} value={role} onChange={e => setRole(e.target.value)} disabled={pending}><option value="Colaborador">Colaborador(a)</option><option value="Parceiro">Parceiro(a)</option></select></div>
-              <p className="text-sm text-gray-600">Colaborador(a) participa da equipe. Parceiro(a) tem acesso restrito. O convite ficará disponível na conta com esse email confirmado; nenhum email é enviado por este formulário.</p>
+          <div><label className="block font-medium mb-1" htmlFor="invite-role">Vínculo</label><select id="invite-role" className={inputClass} value={role} onChange={e => setRole(e.target.value)} disabled={pending}><option value="Colaborador">Colaboradora</option><option value="Parceiro">Parceira</option></select></div>
+          <p className="text-sm text-gray-600">Colaboradoras participam da equipe. Parceiras têm acesso restrito. O convite ficará disponível na conta com esse email confirmado; nenhum email é enviado por este formulário.</p>
           <button className={buttonClass} disabled={pending}>Criar convite</button>
         </form>
         {sent.length > 0 && <div className="space-y-3 pt-4"><h3 className="font-semibold">Convites pendentes</h3>{sent.map(i => <div key={i.id} className="flex flex-wrap justify-between items-center gap-2 border-t pt-3"><div><p className="break-all">{i.email}</p><p className="text-sm text-gray-600">{roleLabels[i.role]} · {new Date(i.expires_at) <= new Date() ? 'Expirado' : 'Aguardando resposta'}</p></div><button className="px-3 py-2 border rounded-lg disabled:opacity-50" disabled={pending} onClick={() => action.mutate({ rpc: 'cancel_agency_invitation', args: { p_invitation_id: i.id } })}>Cancelar</button></div>)}</div>}

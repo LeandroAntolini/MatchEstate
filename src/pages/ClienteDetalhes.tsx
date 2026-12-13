@@ -1,8 +1,8 @@
 import { ClientVisits } from '../components/ClientVisits';
 import { whatsappUrl } from '../lib/simple-client';
+import { ClientAttendance } from '../components/ClientAttendance';
 import { RecordSharing } from '../components/RecordSharing';
 import { PrivateImage } from '../components/PrivateImage';
-import { ClientFollowupPanel } from '../components/ClientFollowupPanel';
 "use client";
 
 import React, { useMemo, useState } from 'react';
@@ -39,7 +39,6 @@ import { useAppStore } from '../store';
 import toast from 'react-hot-toast';
 import { FunnelStage } from '../types';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
-import { explainMatch } from '../lib/match-explanation';
 
 const FUNNEL_STAGES: FunnelStage[] = [
   'Novo Lead', 
@@ -63,7 +62,6 @@ export default function ClienteDetalhes() {
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [isSendingSelection, setIsSendingSelection] = useState(false);
 
   // Busca o cliente
   const { data: client, isLoading, error: clientError } = useQuery({
@@ -139,21 +137,6 @@ export default function ClienteDetalhes() {
     enabled: !!client
   });
 
-  const { data: selectionLinks = [] } = useQuery({
-    queryKey: ['client_public_selections', id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('client_public_selections')
-        .select('id,created_at,last_viewed_at,expires_at')
-        .eq('client_id', id)
-        .order('last_viewed_at', { ascending: false, nullsFirst: false })
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!client,
-    refetchInterval: 30_000,
-  });
-
   const { data: availableProperties = [] } = useQuery({
     queryKey: ['client_match_properties', id],
     queryFn: async () => {
@@ -168,18 +151,6 @@ export default function ClienteDetalhes() {
     enabled: !!client && client.permitir_match === true
   });
 
-  const { data: proposalProperties = [] } = useQuery({
-    queryKey: ['client_proposal_properties'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('properties')
-        .select('id,titulo,preco,comissao_percentual,status')
-        .order('titulo');
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!client,
-  });
-
   const matches = useMemo(() => {
     if (!client || !client.permitir_match || storeUser?.role === 'Parceiro') return [];
     return availableProperties
@@ -189,71 +160,16 @@ export default function ClienteDetalhes() {
       .map((property: any) => {
         const result = calculateMatchScore(client, property);
         const persisted = persistedMatches.find((match: any) => match.property_id === property.id);
-        if (persisted?.status === 'Descartado') return null;
         return {
           id: persisted?.id || `${client.id}-${property.id}`,
           score: result.total,
-          details: result.details,
-          explanation: explainMatch(client, property, result.details),
           status: persisted?.status || 'Novo',
           properties: property
         };
       })
-      .filter((match: any) => match && match.score >= 50)
+      .filter((match: any) => match.score >= 50)
       .sort((a: any, b: any) => b.score - a.score);
   }, [client, availableProperties, persistedMatches, calculateMatchScore, storeUser]);
-
-  const sendMatchSelection = async () => {
-    if (!client || matches.length < 3) return;
-    const phone = whatsappUrl(client.telefone);
-    if (!phone) {
-      toast.error('Cadastre um WhatsApp válido para este cliente antes de enviar.');
-      return;
-    }
-    const whatsAppWindow = window.open('about:blank', '_blank');
-    if (!whatsAppWindow) {
-      toast.error('Permita a abertura de janelas para enviar a seleção.');
-      return;
-    }
-    setIsSendingSelection(true);
-    try {
-      const propertyIds = matches.slice(0, 5).map((match: any) => match.properties.id);
-      const { data, error } = await supabase.functions.invoke('create-client-selection', {
-        body: { clientId: client.id, propertyIds },
-      });
-      if (error || !data?.token) throw error || new Error('Resposta inválida ao criar a seleção.');
-      const selectionUrl = `${window.location.origin}/selecao/${data.token}`;
-      const message = `Oi, ${client.nome}! Separei ${propertyIds.length} imóveis que combinam com o que você procura. Veja a seleção: ${selectionUrl}`;
-      const phoneDigits = phone.replace('https://wa.me/', '').split('?')[0];
-      whatsAppWindow.location.href = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
-      await queryClient.invalidateQueries({ queryKey: ['client_public_selections', id] });
-      toast.success('Seleção criada e WhatsApp aberto.');
-    } catch (error: any) {
-      whatsAppWindow.close();
-      toast.error(`Não foi possível criar a seleção: ${error.message}`);
-    } finally {
-      setIsSendingSelection(false);
-    }
-  };
-
-  const discardClientMatch = async (match: any) => {
-    if (!client) return;
-    const reason = window.prompt('Por que este imóvel não serve? (opcional)');
-    if (reason === null) return;
-    const existing = persistedMatches.find((item: any) => item.client_id === client.id && item.property_id === match.properties.id);
-    const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason: reason.trim().slice(0, 500) } };
-    const result = existing
-      ? await supabase.from('matches').update(payload).eq('id', existing.id)
-      : await supabase.from('matches').insert([{ client_id: client.id, property_id: match.properties.id, ...payload }]);
-    if (result.error) { toast.error(`Não foi possível descartar: ${result.error.message}`); return; }
-    await queryClient.invalidateQueries({ queryKey: ['client_matches', id] });
-    await queryClient.invalidateQueries({ queryKey: ['persisted_matches'] });
-    await queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] });
-    await queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] });
-    toast.success('Imóvel descartado para este cliente.');
-  };
-
-  const latestViewedSelection = selectionLinks.find((selection: any) => selection.last_viewed_at);
 
   const updateStatusMutation = useMutation({
     mutationFn: async (newStage: FunnelStage) => {
@@ -266,9 +182,6 @@ export default function ClienteDetalhes() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['client', id] });
-      queryClient.invalidateQueries({ queryKey: ['client_followup', id] });
-      queryClient.invalidateQueries({ queryKey: ['my_day'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard_indicators'] });
       toast.success('Status atualizado!');
       setIsUpdatingStatus(false);
     },
@@ -276,20 +189,6 @@ export default function ClienteDetalhes() {
       toast.error('Erro ao atualizar status: ' + error.message);
       setIsUpdatingStatus(false);
     }
-  });
-
-  const updateProposalProperty = useMutation({
-    mutationFn: async (propertyId: string) => {
-      const { error } = await supabase.from('clients').update({ proposta_property_id: propertyId || null })
-        .eq('id', id).select('id').single();
-      if (error) throw error;
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['client', id] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard_indicators'] });
-      toast.success('Imóvel da proposta atualizado.');
-    },
-    onError: (error: any) => toast.error(`Não foi possível vincular o imóvel: ${error.message}`),
   });
 
   const transferClientMutation = useMutation({
@@ -452,9 +351,6 @@ export default function ClienteDetalhes() {
               <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
                 <Globe size={12} /> {client.origem} {client.campanha ? `• ${client.campanha}` : ''}
               </div>
-              {(client.utm_source || client.utm_medium || client.utm_campaign) && <p className="text-left text-[11px] leading-relaxed text-gray-500">
-                UTM: {[client.utm_source && `source=${client.utm_source}`, client.utm_medium && `medium=${client.utm_medium}`, client.utm_campaign && `campaign=${client.utm_campaign}`].filter(Boolean).join(' · ')}
-              </p>}
             </div>
 
             <div className="flex justify-center gap-2 mt-6">
@@ -476,12 +372,6 @@ export default function ClienteDetalhes() {
                 <Mail size={20} />
               </a>
             </div>
-            {(client.instagram_handle || client.instagram_post_url || client.perfil_interesse?.descricao_livre || Number(client.perfil_interesse?.bairros?.length ?? 0) > 0) && <div className="mt-5 space-y-2 border-t border-gray-100 pt-4 text-left">
-              {client.instagram_handle && <a href={`https://www.instagram.com/${encodeURIComponent(String(client.instagram_handle).replace(/^@+/, ''))}/`} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-semibold text-secondary underline">Instagram: @{String(client.instagram_handle).replace(/^@+/, '')}</a>}
-              {typeof client.instagram_post_url === 'string' && /^https?:\/\//i.test(client.instagram_post_url) && <a href={client.instagram_post_url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-semibold text-secondary underline">Abrir post/reel de origem</a>}
-              {client.perfil_interesse?.descricao_livre && <p className="text-sm text-gray-700"><span className="font-semibold">O que procura:</span> {client.perfil_interesse.descricao_livre}</p>}
-              {Array.isArray(client.perfil_interesse?.bairros) && client.perfil_interesse.bairros.length > 0 && <p className="text-sm text-gray-700"><span className="font-semibold">Bairros:</span> {client.perfil_interesse.bairros.join(', ')}</p>}
-            </div>}
           </div>
 
           <div className="bg-white rounded-[32px] border border-gray-100 p-6 shadow-sm space-y-4">
@@ -520,7 +410,7 @@ export default function ClienteDetalhes() {
 
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-[32px] border border-gray-100 p-8 shadow-sm">
-            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center justify-between mb-8">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
                   <History size={20} />
@@ -529,7 +419,7 @@ export default function ClienteDetalhes() {
               </div>
             </div>
 
-            {canEditClient && <div className="mb-8"><ClientFollowupPanel clientId={client.id} clientName={client.nome} archived={client.status === 'Inativo'} /></div>}
+            {canEditClient && <div className="mb-8"><ClientAttendance clientId={client.id} clientName={client.nome} archived={client.status === 'Inativo'} /></div>}
 
             {canEditClient && <ClientVisits client={client} />}
 
@@ -606,41 +496,21 @@ export default function ClienteDetalhes() {
                 </div>
                 <h3 className="text-lg font-bold text-gray-900">Matches Disponíveis</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => void sendMatchSelection()}
-                disabled={isSendingSelection || matches.length < 3 || !client?.telefone}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                title={matches.length < 3 ? 'São necessários pelo menos 3 matches disponíveis.' : undefined}
-              >
-                {isSendingSelection ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-                Enviar seleção no WhatsApp
-              </button>
             </div>
-
-            {latestViewedSelection && <p className="-mt-5 mb-5 text-xs font-medium text-emerald-700">
-              Seleção visualizada em {new Date(latestViewedSelection.last_viewed_at).toLocaleString('pt-BR')}
-            </p>}
-
-            {canEditClient && ['Proposta Enviada', 'Aguardando Resposta', 'Assinando Contrato', 'Finalizando Compra'].includes(client.funnel_stage) && <div className="mb-5 rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
-              <label htmlFor="proposal-property" className="text-xs font-bold text-amber-800">Imóvel desta proposta</label>
-              <select id="proposal-property" value={client.proposta_property_id || ''} onChange={event => updateProposalProperty.mutate(event.target.value)} disabled={updateProposalProperty.isPending} className="mt-2 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:ring-2 focus:ring-amber-200">
-                <option value="">Selecione o imóvel para estimar comissão</option>
-                {proposalProperties.map((property: any) => <option key={property.id} value={property.id}>{property.titulo} · {formatCurrency(property.preco || 0)} · {Number(property.comissao_percentual || 0)}%</option>)}
-              </select>
-              <p className="mt-2 text-[11px] text-amber-800">A comissão prevista usa o preço e o percentual cadastrados no imóvel.</p>
-            </div>}
 
             <div className="space-y-4">
               {matches.map((match: any) => (
-                <div key={match.id} className="group rounded-2xl border border-transparent bg-gray-50/50 p-4 transition-all hover:border-amber-200">
-                  <div className="flex items-center gap-4">
-                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-100"><PrivateImage src={match.properties?.foto_principal || 'https://picsum.photos/200'} className="h-full w-full object-cover" alt="" /></div>
-                    <div className="min-w-0 flex-1"><span className="rounded bg-amber-500 px-2 py-0.5 text-[10px] font-black text-white">{match.score}% MATCH</span><h4 className="mt-1 truncate font-bold text-gray-900">{match.properties?.titulo}</h4></div>
-                    <div className="text-right"><p className="text-sm font-black text-gray-900">{formatCurrency(match.properties?.preco || 0)}</p><p className="mt-1 text-xs text-gray-500">{match.properties?.quartos || 0} quartos · {match.properties?.vagas || 0} vagas · {match.properties?.area_util || 0} m²</p></div>
+                <div key={match.id} className="group p-4 bg-gray-50/50 rounded-2xl border border-transparent hover:border-amber-200 transition-all flex gap-4 items-center">
+                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-gray-100">
+                    <PrivateImage src={match.properties?.foto_principal || 'https://picsum.photos/200'} className="w-full h-full object-cover" alt="" />
                   </div>
-                  <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Por que combina</p><p className="mt-1 text-sm leading-relaxed text-gray-700">{match.explanation.summary}</p></div>
-                  <div className="mt-3 flex justify-end"><button type="button" onClick={() => void discardClientMatch(match)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">Não serve · descartar</button></div>
+                  <div className="flex-1 min-w-0">
+                    <span className="px-2 py-0.5 bg-amber-500 text-white rounded text-[10px] font-black">{match.score}% MATCH</span>
+                    <h4 className="font-bold text-gray-900 truncate mt-1">{match.properties?.titulo}</h4>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-black text-gray-900">{formatCurrency(match.properties?.preco || 0)}</p>
+                  </div>
                 </div>
               ))}
               {matches.length === 0 && <p className="text-center text-gray-400 text-sm italic">Nenhum imóvel disponível atende aos critérios de compatibilidade (50% ou mais).</p>}

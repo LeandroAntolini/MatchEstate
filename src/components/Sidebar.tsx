@@ -11,6 +11,7 @@ import {
   UserCheck, 
   Database, 
   Settings,
+  Lock,
   ChevronLeft,
   ChevronRight,
   X,
@@ -24,15 +25,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 
 export function Sidebar() {
-  const { isSidebarOpen, toggleSidebar, setSidebarOpen, user, agency } = useAppStore();
+  const { isSidebarOpen, toggleSidebar, setSidebarOpen, user, agency, globalViewMode, setGlobalViewMode } = useAppStore();
   const { calculateMatchScore } = useMatchCalculator();
+  const canViewAgency = !!user?.agencyId;
 
 
   // Contador de Matches - Clientes
   const { data: clients = [] } = useQuery({
     queryKey: ['matches_clients_count'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('clients').select('id, corretor_id, visibilidade, perfil_interesse, match_feedback').neq('status', 'Inativo');
+      const { data, error } = await supabase.from('clients').select('id, corretor_id, visibilidade, perfil_interesse').neq('status', 'Inativo');
       if (error) throw error;
       return data || [];
     },
@@ -43,7 +45,7 @@ export function Sidebar() {
   const { data: properties = [] } = useQuery({
     queryKey: ['matches_properties_count'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('properties').select('id, corretor_id, visibilidade, status, bairro, cidade, preco, quartos, vagas, tipo, area_util, caracteristicas').eq('status', 'Disponível');
+      const { data, error } = await supabase.from('properties').select('id, corretor_id, visibilidade, status, bairro, cidade, preco, quartos, tipo, area_util, caracteristicas').eq('status', 'Disponível');
       if (error) throw error;
       return data || [];
     },
@@ -74,8 +76,7 @@ export function Sidebar() {
           if (canSeeClient && canSeeProperty) {
             const result = calculateMatchScore(client, property);
             const persisted = persistedMatches.find(m => m.client_id === client.id && m.property_id === property.id);
-            if (persisted?.status === 'Descartado') return;
-            const score = result.total;
+            const score = persisted?.score !== undefined ? persisted.score : result.total;
             if (score >= 50) count++;
           }
         }
@@ -195,6 +196,51 @@ export function Sidebar() {
               )}
             </NavLink>
           ))}
+        <div className="shrink-0 pb-3">
+          <div className="border-t border-white/10 pt-2">
+            {isSidebarOpen && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/40">Visualização</p>}
+            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+              <button
+                type="button"
+                aria-pressed={globalViewMode === 'meu'}
+                aria-label={!isSidebarOpen ? 'Meus' : undefined}
+                title={!isSidebarOpen ? 'Meus' : undefined}
+                onClick={() => {
+                  setGlobalViewMode('meu');
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }}
+                className={cn(
+                  "min-w-0 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-all whitespace-nowrap",
+                  globalViewMode === 'meu' ? "bg-white/10 text-white" : "text-white/35 hover:text-white/60",
+                  !isSidebarOpen && "lg:px-0"
+                )}
+              >
+                <Lock size={16} className="shrink-0" />
+                {isSidebarOpen && <span>Meus</span>}
+              </button>
+              <button
+                type="button"
+                aria-pressed={globalViewMode === 'agencia'}
+                aria-label={!isSidebarOpen ? 'Agência' : undefined}
+                aria-disabled={!canViewAgency}
+                disabled={!canViewAgency}
+                title={!canViewAgency ? 'Entre ou cadastre uma imobiliária para ativar Agência.' : !isSidebarOpen ? 'Agência' : undefined}
+                onClick={() => {
+                  setGlobalViewMode('agencia');
+                  if (window.innerWidth < 1024) setSidebarOpen(false);
+                }}
+                className={cn(
+                  "min-w-0 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-all whitespace-nowrap",
+                  globalViewMode === 'agencia' ? "bg-white/10 text-white" : canViewAgency ? "text-white/35 hover:text-white/60" : "text-white/20 cursor-not-allowed",
+                  !isSidebarOpen && "lg:px-0"
+                )}
+              >
+                <Building2 size={16} className="shrink-0" />
+                {isSidebarOpen && <span>Agência</span>}
+              </button>
+            </div>
+          </div>
+        </div>
 
         </nav>
 

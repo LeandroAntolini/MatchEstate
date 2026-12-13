@@ -7,21 +7,21 @@ import { createAccountBridge } from '../../../server/mcp/bridge.ts';
 const database = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const issuer = Deno.env.get('MCP_OAUTH_ISSUER') ?? '';
-const resource = Deno.env.get('MCP_RESOURCE_URL') ?? '';
-const clientIds = (Deno.env.get('MCP_OAUTH_CLIENT_IDS') ?? '').split(',').map(value => value.trim()).filter(Boolean);
-const internalClientId = Deno.env.get('MCP_INTERNAL_CLIENT_ID') ?? '';
-const geminiClientId = Deno.env.get('MCP_GEMINI_CLIENT_ID') ?? '';
+const issuer = 'https://matchestate-dev-leandro.us.auth0.com/';
 const config = {
-  resource,
+  resource: 'https://matchestate-delta.vercel.app/api/mcp',
   issuer, jwksUrl: issuer + '.well-known/jwks.json',
-  clientIds,
+  clientIds: ['nwv7SMkyerG34rOnBmreqIfJtSju1QBD'],
 };
+// Development tenant. A host-specific OAuth client is authorized separately.
 const handler = createAccountBridge({
-  origins: (Deno.env.get('MCP_ALLOWED_ORIGINS') ?? '').split(',').map(value => value.trim()).filter(Boolean),
+  origins: [
+    'https://matchestate-git-feat-crm-mcp-fo-072710-fiftys-projects-d9fd4675.vercel.app',
+    'http://127.0.0.1:3000',
+  ],
   verifyIdentity: createIdentityVerifier(config),
   identify: createConnectionResolver(database),
-  linkTargets: { internal: internalClientId, gemini: geminiClientId },
+  linkTargets: { internal: 'nwv7SMkyerG34rOnBmreqIfJtSju1QBD', gemini: 'tpc_9akpomxXxKkLm7V6qGrBWX' },
   link: (crmToken, identity, targetClientId) => linkBrokerIdentity(database, crmToken, identity, targetClientId),
 });
 Deno.serve(handler);

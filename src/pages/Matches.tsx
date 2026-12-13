@@ -15,8 +15,8 @@ import {
   MapPin,
   DollarSign,
   BedDouble,
-  Car,
-  Ban
+  MessageSquare,
+  Building2
 } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +24,6 @@ import { cn, formatCurrency } from '../lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '../store';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
-import { explainMatch } from '../lib/match-explanation';
 import toast from 'react-hot-toast';
 
 export default function Matches() {
@@ -123,8 +122,6 @@ export default function Matches() {
             const score = result.total;
             const status = persisted?.status || 'Novo';
 
-            if (status === 'Descartado') return;
-
             if (score >= minScore) {
               if (statusFilter === 'Ativos' && (status === 'Concluído' || status === 'Terminado')) return;
               if (statusFilter === 'Concluídos' && status !== 'Concluído') return;
@@ -141,7 +138,6 @@ export default function Matches() {
                 property,
                 score,
                 details: result.details,
-                explanation: explainMatch(client, property, result.details),
                 status,
                 isClientOwner,
                 isPropertyOwner,
@@ -292,10 +288,6 @@ export default function Matches() {
                       </div>
                     </div>
                   </div>
-
-                  <p className="mx-auto mt-3 max-w-3xl text-center text-xs leading-relaxed text-gray-600">
-                    <span className="font-bold text-indigo-600">Por que combina: </span>{match.explanation.summary}
-                  </p>
                   
                   <div className="mt-4 flex justify-center text-gray-300">
                     {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
@@ -335,17 +327,6 @@ export default function Matches() {
                               </div>
                               <p className="text-[10px] font-bold text-gray-400 uppercase">Quartos</p>
                             </div>
-                            {match.details.vagas > 0 && <div className="bg-white p-4 rounded-2xl border border-gray-100">
-                              <div className="flex items-center justify-between mb-2">
-                                <Car size={14} className="text-amber-500" />
-                                <span className="text-xs font-black text-gray-900">{match.details.vagas}%</span>
-                              </div>
-                              <p className="text-[10px] font-bold text-gray-400 uppercase">Vagas</p>
-                            </div>}
-                          </div>
-                          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Por que combina</p>
-                            <p className="mt-2 text-sm leading-relaxed text-gray-700">{match.explanation.summary}</p>
                           </div>
                         </div>
 
@@ -370,31 +351,6 @@ export default function Matches() {
                             >
                               <CheckCircle2 size={18} />
                               {match.status === 'Concluído' ? 'Parceria Concluída' : 'Marcar como Concluída'}
-                            </button>
-
-                            <button
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                const reason = window.prompt('Por que este imóvel não serve? (opcional)');
-                                if (reason === null) return;
-                                const existing = persistedMatches.find((item: any) => item.client_id === match.client.id && item.property_id === match.property.id);
-                                const save = async () => {
-                                  const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason: reason.trim().slice(0, 500) } };
-                                  const result = existing
-                                    ? await supabase.from('matches').update(payload).eq('id', existing.id)
-                                    : await supabase.from('matches').insert([{ client_id: match.client.id, property_id: match.property.id, ...payload }]);
-                                  if (result.error) throw result.error;
-                                };
-                                void save().then(() => {
-                                  queryClient.invalidateQueries({ queryKey: ['persisted_matches'] });
-                                  queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] });
-                                  queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] });
-                                  toast.success('Match descartado; não será sugerido novamente.');
-                                }).catch((error: any) => toast.error(`Não foi possível descartar: ${error.message}`));
-                              }}
-                              className="flex items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-sm font-bold text-rose-600 transition-all hover:bg-rose-50"
-                            >
-                              <Ban size={17} /> Não serve · descartar
                             </button>
 
                             <button 

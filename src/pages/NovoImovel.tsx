@@ -46,7 +46,6 @@ export default function NovoImovel() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [requiredErrors, setRequiredErrors] = useState({ titulo: '', preco: '' });
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -54,7 +53,6 @@ export default function NovoImovel() {
     tipo: 'Apartamento' as PropertyType,
     finalidade: 'Venda' as 'Venda' | 'Aluguel',
     preco: '',
-    comissaoPercentual: '0',
     status: 'Disponível' as PropertyStatus,
     endereco: '',
     bairro: '',
@@ -140,24 +138,9 @@ export default function NovoImovel() {
     }));
   };
 
-  const validateBasicFields = () => {
-    const priceValue = Number(formData.preco.replace(/\D/g, '')) / 100;
-    const errors = {
-      titulo: formData.titulo.trim() ? '' : 'Informe o título do imóvel.',
-      preco: priceValue > 0 ? '' : 'Informe um preço maior que zero.',
-    };
-    setRequiredErrors(errors);
-    return !errors.titulo && !errors.preco;
-  };
-
-  const handleNext = () => {
-    if (step === 1 && !validateBasicFields()) return;
-    if (step < 5) setStep(current => current + 1);
-    else void handleSave();
-  };
-
   const handleSave = async () => {
-    if (!validateBasicFields()) {
+    if (!formData.titulo || !formData.preco) {
+      toast.error('Preencha os campos obrigatórios.');
       setStep(1);
       return;
     }
@@ -172,7 +155,6 @@ export default function NovoImovel() {
           tipo: formData.tipo,
           finalidade: formData.finalidade,
           preco: precoClean || 0,
-          comissao_percentual: Number(formData.comissaoPercentual) || 0,
           status: formData.status,
           endereco: formData.endereco,
           bairro: formData.bairro,
@@ -221,8 +203,7 @@ export default function NovoImovel() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="md:col-span-2 space-y-1.5">
                 <label className="text-xs font-bold text-gray-400 uppercase">Título do Anúncio</label>
-                <input type="text" required aria-invalid={!!requiredErrors.titulo} aria-describedby={requiredErrors.titulo ? 'property-title-error' : undefined} value={formData.titulo} onChange={e => { setFormData({...formData, titulo: e.target.value}); if (e.target.value.trim()) setRequiredErrors(current => ({ ...current, titulo: '' })); }} className={cn("w-full px-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-secondary/20 outline-none font-medium", requiredErrors.titulo && "ring-2 ring-red-500")} />
-                {requiredErrors.titulo && <p id="property-title-error" role="alert" className="text-xs font-medium text-red-700">{requiredErrors.titulo}</p>}
+                <input type="text" value={formData.titulo} onChange={e => setFormData({...formData, titulo: e.target.value})} className="w-full px-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-secondary/20 outline-none font-medium" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-400 uppercase">Unidade / Torre</label>
@@ -256,14 +237,8 @@ export default function NovoImovel() {
                 <label className="text-xs font-bold text-gray-400 uppercase">Preço</label>
                 <div className="relative">
                   <DollarSign className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input type="text" required inputMode="numeric" aria-invalid={!!requiredErrors.preco} aria-describedby={requiredErrors.preco ? 'property-price-error' : undefined} value={formData.preco} onChange={e => { const value = maskCurrency(e.target.value); setFormData({...formData, preco: value}); if (Number(value.replace(/\D/g, '')) > 0) setRequiredErrors(current => ({ ...current, preco: '' })); }} placeholder="R$ 0,00" className={cn("w-full pl-12 pr-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-secondary/20 outline-none font-medium", requiredErrors.preco && "ring-2 ring-red-500")} />
+                  <input type="text" value={formData.preco} onChange={e => setFormData({...formData, preco: maskCurrency(e.target.value)})} placeholder="R$ 0,00" className="w-full pl-12 pr-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-secondary/20 outline-none font-medium" />
                 </div>
-                {requiredErrors.preco && <p id="property-price-error" role="alert" className="text-xs font-medium text-red-700">{requiredErrors.preco}</p>}
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-400 uppercase">Comissão prevista (%)</label>
-                <div className="relative"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={formData.comissaoPercentual} onChange={e => setFormData({...formData, comissaoPercentual: e.target.value})} className="w-full rounded-2xl border-none bg-gray-50 px-5 py-4 pr-12 font-medium outline-none focus:ring-2 focus:ring-secondary/20" /><span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400">%</span></div>
-                <p className="text-[11px] text-gray-400">Usada para estimar a comissão de propostas neste imóvel.</p>
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-400 uppercase">Status</label>
@@ -342,7 +317,7 @@ export default function NovoImovel() {
                 <input type="number" value={formData.andar} onChange={e => setFormData({...formData, andar: e.target.value})} placeholder="Nº do andar" className="w-full px-5 py-3 bg-gray-50 border-none rounded-xl text-xs font-bold" />
               </div>
               <div className="space-y-3">
-                <label className="text-xs font-bold text-gray-400 uppercase flex items-center gap-2"><Maximize2 size={14} /> Posição</label>
+                <label className="text-xs font-bold text-gray-400 uppercase flex items-center gap-2"><Maximize2 size={14} /> Lazer</label>
                 <div className="flex gap-2">
                   {['Térreo', 'Cobertura'].map(l => (
                     <button key={l} type="button" onClick={() => setFormData({...formData, lazerLocalizacao: formData.lazerLocalizacao === l ? '' : l as any})} className={cn("flex-1 py-3 rounded-xl text-xs font-bold border transition-all", formData.lazerLocalizacao === l ? "bg-secondary text-white border-secondary" : "bg-gray-50 text-gray-500 border-transparent")}>{l}</button>
@@ -460,7 +435,7 @@ export default function NovoImovel() {
 
         <div className="p-8 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
           <button onClick={() => step > 1 ? setStep(s => s - 1) : navigate('/imoveis')} className="px-6 py-3 bg-white border border-gray-200 text-gray-700 rounded-2xl font-bold text-sm">Voltar</button>
-          <button onClick={handleNext} disabled={isSaving || isUploading} className="px-8 py-3 bg-secondary text-white rounded-2xl font-bold text-sm flex items-center gap-2">
+          <button onClick={() => step < 5 ? setStep(s => s + 1) : handleSave()} disabled={isSaving || isUploading} className="px-8 py-3 bg-secondary text-white rounded-2xl font-bold text-sm flex items-center gap-2">
             {isSaving ? <Loader2 className="animate-spin" size={18} /> : (step < 5 ? 'Próximo' : 'Finalizar')}
           </button>
         </div>

@@ -21,8 +21,7 @@ import {
   Loader2,
   Building,
   User,
-  Calendar,
-  X
+  Calendar
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
@@ -37,8 +36,6 @@ export default function Imoveis() {
   const { user, globalViewMode } = useAppStore();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchTerm, setSearchTerm] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filters, setFilters] = useState({ bairro: '', precoMin: '', precoMax: '', quartosMin: '', tipo: '', finalidade: '', status: '', vistaMar: '' });
 
   const { data: properties = [], isLoading } = useQuery({
     queryKey: ['properties_list'],
@@ -71,45 +68,16 @@ export default function Imoveis() {
 
   const filteredProperties = useMemo(() => {
     return properties.filter(prop => {
-      const matchesSearch = (prop.titulo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           (prop.bairro || '').toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = prop.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           prop.bairro.toLowerCase().includes(searchTerm.toLowerCase());
       
       const matchesTab = user?.role === 'Parceiro' ? true : globalViewMode === 'meu' 
         ? (prop.corretor_id === user?.id && prop.visibilidade === 'Privado')
         : prop.visibilidade === 'Agencia';
-      const price = Number(prop.preco) || 0;
-      const bedrooms = Number(prop.quartos) || 0;
-      const hasSeaView = prop.vista_mar === true || (Array.isArray(prop.caracteristicas) && prop.caracteristicas.some((item: string) => {
-        const value = item.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-        return value.includes('vista') && value.includes('mar');
-      }));
-      const matchesSea = !filters.vistaMar || (filters.vistaMar === 'sim' ? hasSeaView : !hasSeaView);
 
-      return matchesSearch && matchesTab
-        && (!filters.bairro || prop.bairro === filters.bairro)
-        && (!filters.precoMin || price >= Number(filters.precoMin))
-        && (!filters.precoMax || price <= Number(filters.precoMax))
-        && (!filters.quartosMin || bedrooms >= Number(filters.quartosMin))
-        && (!filters.tipo || prop.tipo === filters.tipo)
-        && (!filters.finalidade || prop.finalidade === filters.finalidade)
-        && (!filters.status || prop.status === filters.status)
-        && matchesSea;
+      return matchesSearch && matchesTab;
     });
-  }, [properties, searchTerm, globalViewMode, user?.id, user?.role, filters]);
-
-  const neighborhoods = useMemo(() => [...new Set(properties.map(property => property.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [properties]);
-  const activeFilters = [
-    filters.bairro && { key: 'bairro', label: `Bairro: ${filters.bairro}` },
-    filters.precoMin && { key: 'precoMin', label: `Mín.: ${formatCurrency(Number(filters.precoMin))}` },
-    filters.precoMax && { key: 'precoMax', label: `Máx.: ${formatCurrency(Number(filters.precoMax))}` },
-    filters.quartosMin && { key: 'quartosMin', label: `${filters.quartosMin}+ quartos` },
-    filters.tipo && { key: 'tipo', label: filters.tipo },
-    filters.finalidade && { key: 'finalidade', label: filters.finalidade },
-    filters.status && { key: 'status', label: filters.status },
-    filters.vistaMar && { key: 'vistaMar', label: `Vista mar: ${filters.vistaMar}` },
-  ].filter((item): item is { key: keyof typeof filters; label: string } => !!item);
-  const clearFilters = () => setFilters({ bairro: '', precoMin: '', precoMax: '', quartosMin: '', tipo: '', finalidade: '', status: '', vistaMar: '' });
-  const fieldClass = 'min-w-0 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-secondary';
+  }, [properties, searchTerm, globalViewMode, user?.id]);
 
   const handleShare = (_id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -147,8 +115,8 @@ export default function Imoveis() {
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm">
-        <div className="relative w-full min-w-0 md:w-96">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-gray-100 shadow-sm">
+        <div className="relative w-full md:w-96">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input 
             type="text" 
@@ -159,11 +127,10 @@ export default function Imoveis() {
           />
         </div>
         
-        <div className="flex items-center justify-between sm:justify-start gap-2">
-          <button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className="flex items-center gap-2 px-3 py-2 bg-gray-50 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-100 transition-colors">
+        <div className="flex items-center gap-2">
+          <button className="flex items-center gap-2 px-3 py-2 bg-gray-50 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-100 transition-colors">
             <Filter size={16} />
             Filtros
-            {activeFilters.length > 0 && <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-white">{activeFilters.length}</span>}
           </button>
           <div className="flex bg-gray-50 p-1 rounded-xl">
             <button onClick={() => setViewMode('list')} className={cn("p-1.5 rounded-lg", viewMode === 'list' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><ListIcon size={18} /></button>
@@ -171,20 +138,6 @@ export default function Imoveis() {
           </div>
         </div>
       </div>
-
-      {filtersOpen && <section aria-label="Filtros dos imóveis" className="rounded-2xl border border-gray-100 bg-white p-4 sm:p-5 shadow-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Bairro<select className={fieldClass} value={filters.bairro} onChange={event => setFilters(current => ({ ...current, bairro: event.target.value }))}><option value="">Todos os bairros</option>{neighborhoods.map(bairro => <option key={bairro} value={bairro}>{bairro}</option>)}</select></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Preço mínimo<input className={fieldClass} type="number" min="0" inputMode="numeric" value={filters.precoMin} onChange={event => setFilters(current => ({ ...current, precoMin: event.target.value }))} placeholder="R$ mínimo" /></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Preço máximo<input className={fieldClass} type="number" min="0" inputMode="numeric" value={filters.precoMax} onChange={event => setFilters(current => ({ ...current, precoMax: event.target.value }))} placeholder="R$ máximo" /></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Quartos (mínimo)<input className={fieldClass} type="number" min="0" inputMode="numeric" value={filters.quartosMin} onChange={event => setFilters(current => ({ ...current, quartosMin: event.target.value }))} placeholder="Qualquer quantidade" /></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Tipo<select className={fieldClass} value={filters.tipo} onChange={event => setFilters(current => ({ ...current, tipo: event.target.value }))}><option value="">Todos os tipos</option>{['Apartamento', 'Casa', 'Cobertura', 'Terreno', 'Comercial', 'Galpão', 'Flat'].map(tipo => <option key={tipo}>{tipo}</option>)}</select></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Finalidade<select className={fieldClass} value={filters.finalidade} onChange={event => setFilters(current => ({ ...current, finalidade: event.target.value }))}><option value="">Todas</option><option>Venda</option><option>Aluguel</option></select></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Status<select className={fieldClass} value={filters.status} onChange={event => setFilters(current => ({ ...current, status: event.target.value }))}><option value="">Todos</option>{['Disponível', 'Reservado', 'Vendido', 'Locação', 'Inativo'].map(status => <option key={status}>{status}</option>)}</select></label>
-          <label className="min-w-0 space-y-1 text-xs font-semibold text-gray-600">Vista para o mar<select className={fieldClass} value={filters.vistaMar} onChange={event => setFilters(current => ({ ...current, vistaMar: event.target.value }))}><option value="">Indiferente</option><option value="sim">Sim</option><option value="nao">Não</option></select></label>
-        </div>
-      </section>}
-      {activeFilters.length > 0 && <div className="flex flex-wrap items-center gap-2" aria-label="Filtros ativos">{activeFilters.map(filter => <span key={filter.key} className="inline-flex max-w-full items-center gap-1 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700"><span className="truncate">{filter.label}</span><button aria-label={`Remover filtro ${filter.label}`} onClick={() => setFilters(current => ({ ...current, [filter.key]: '' }))} className="shrink-0 rounded-full p-0.5 hover:bg-gray-100"><X size={13} /></button></span>)}<button onClick={clearFilters} className="min-h-8 px-2 text-xs font-semibold text-secondary underline">Limpar filtros</button></div>}
 
       {filteredProperties.length > 0 ? (
         <div className={cn("grid gap-6", viewMode === 'grid' ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1")}>

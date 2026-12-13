@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../integrations/supabase/client';
 import { useAppStore } from '../store';
 import type { BrokerRole } from '../types';
-import { readViewPreference, saveViewPreference } from '../lib/view-preference';
 
 interface AuthContextType {
   session: Session | null;
@@ -59,26 +58,13 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
         id: agency.id, nome: agency.nome, cnpj: agency.cnpj, email: agency.email,
         telefone: agency.telefone, dataCriacao: agency.created_at,
       } : null);
-      const canUseAgencyView = !!membership && role !== 'Parceiro';
-      let viewMode = canUseAgencyView ? readViewPreference(currentUser.id) : null;
-      if (canUseAgencyView && !viewMode) {
-        const [agencyClients, agencyProperties] = await Promise.all([
-          client.from('clients').select('id', { count: 'exact', head: true }).eq('visibilidade', 'Agencia'),
-          client.from('properties').select('id', { count: 'exact', head: true }).eq('visibilidade', 'Agencia'),
-        ]);
-        viewMode = !agencyClients.error && !agencyProperties.error
-          && (agencyClients.count ?? 0) + (agencyProperties.count ?? 0) > 0
-          ? 'agencia'
-          : 'meu';
-      }
-      const initialMode = canUseAgencyView ? (viewMode ?? 'meu') : 'meu';
-      setGlobalViewMode(initialMode);
-      if (canUseAgencyView) saveViewPreference(currentUser.id, initialMode);
+      setGlobalViewMode(membership ? 'agencia' : 'meu');
     } catch {
       if (mounted.current && version === requestVersion.current && identity.current === currentUser.id) {
         setProfile(null);
         setStoreUser(null);
         setAgency(null);
+        setGlobalViewMode('meu');
         setError('Não foi possível carregar seu perfil e suas permissões. Tente novamente.');
       }
     } finally {
