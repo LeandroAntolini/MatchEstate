@@ -330,20 +330,20 @@ export default function Clientes() {
         </div>
       )}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
-        <div className="flex flex-1 items-center gap-3 w-full">
-          <div className="relative flex-1">
+        <div className="flex min-w-0 w-full flex-col gap-3 sm:flex-row sm:items-center sm:flex-1">
+          <div className="relative min-w-0 w-full flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-            <input type="text" placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-9 pr-4 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm" />
+            <input type="search" placeholder="Buscar cliente..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full min-w-0 pl-9 pr-4 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm" />
           </div>
-          {viewMode !== 'kanban' && <div className="relative">
+          {viewMode !== 'kanban' && <div className="relative w-full sm:w-auto">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="pl-9 pr-8 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm font-medium appearance-none cursor-pointer">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full pl-9 pr-8 py-2 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-secondary/20 outline-none text-sm font-medium appearance-none cursor-pointer sm:w-auto">
               <option value="Todos">Todos Status</option>
               {FUNNEL_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
             </select>
           </div>}
         </div>
-        <div className="flex bg-gray-50 p-1 rounded-xl">
+        <div className="flex self-end bg-gray-50 p-1 rounded-xl md:self-auto">
           <button onClick={() => setViewMode('list')} className={cn("p-1.5 rounded-lg", viewMode === 'list' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><ListIcon size={16} /></button>
           <button onClick={() => setViewMode('grid')} className={cn("p-1.5 rounded-lg", viewMode === 'grid' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><LayoutGrid size={16} /></button>
           {!showArchived && <button aria-label="Visão Kanban" title="Visão Kanban" onClick={() => { setStatusFilter('Todos'); setSearchParams(current => { const next = new URLSearchParams(current); next.delete('aba'); return next; }); setViewMode('kanban'); }} className={cn("p-1.5 rounded-lg", viewMode === 'kanban' ? "bg-white text-secondary shadow-sm" : "text-gray-400")}><Columns3 size={16} /></button>}

@@ -6,6 +6,7 @@ import { supabase } from '../integrations/supabase/client';
 import { useAppStore } from '../store';
 import type { BrokerRole } from '../types';
 import { readViewPreference, saveViewPreference } from '../lib/view-preference';
+import { visibleCreci } from '../lib/utils';
 
 interface AuthContextType {
   session: Session | null;
@@ -48,9 +49,9 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
       const membership = memberResult.data;
       const role: BrokerRole = membership?.role ?? 'Autônomo';
       if (!['Dono', 'Colaborador', 'Parceiro', 'Autônomo'].includes(role)) throw new Error('Papel desconhecido');
-      setProfile(data);
+      setProfile({ ...data, creci: visibleCreci(data.creci) });
       setStoreUser({
-        id: data.id, nome: data.full_name || 'Usuária', creci: data.creci || '',
+        id: data.id, nome: data.full_name || 'Usuária', creci: visibleCreci(data.creci),
         email: currentUser.email || '', telefone: data.telefone || '', foto: data.avatar_url || '',
         regioes: [], role, agencyId: membership?.agency_id, estado: data.estado, cidade: data.cidade,
       });

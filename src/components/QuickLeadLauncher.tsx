@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../integrations/supabase/client';
 import { useAppStore } from '../store';
 import { normalizeWhatsAppNumber } from '../lib/simple-client';
+import { maskBrazilianPhoneInput } from '../lib/utils';
 import { useDuplicateClientLookup } from './DuplicateClientNotice';
 
 const origins = ['WhatsApp', 'Instagram', 'Direto', 'Facebook', 'Google', 'Indicação', 'Portal', 'Imobiliária', 'LandingPage', 'Placa', 'TikTok'];
@@ -102,7 +103,7 @@ export function QuickLeadLauncher() {
           <div><label htmlFor="quick-lead-name" className="mb-1 block text-sm font-semibold">Nome</label><input ref={nameRef} id="quick-lead-name" autoComplete="name" maxLength={160} value={name} onChange={event => setName(event.target.value)} className={inputClass} required /></div>
           <div>
             <label htmlFor="quick-lead-phone" className="mb-1 block text-sm font-semibold">WhatsApp</label>
-            <input id="quick-lead-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(27) 99999-0000" maxLength={40} value={phone} onChange={event => { setPhone(event.target.value); setServerDuplicate(null); }} className={inputClass} required />
+            <input id="quick-lead-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(27) 99999-0000" maxLength={40} value={phone} onChange={event => { setPhone(maskBrazilianPhoneInput(event.target.value)); setServerDuplicate(null); }} className={inputClass} required />
             {!!phoneDigits && <p className="mt-1 text-xs text-gray-500">Será salvo como {normalizeWhatsAppNumber(phone) || 'número inválido'}.</p>}
           </div>
           <div><label htmlFor="quick-lead-origin" className="mb-1 block text-sm font-semibold">Origem</label><select id="quick-lead-origin" value={origin} onChange={event => setOrigin(event.target.value)} className={inputClass}>{origins.map(value => <option key={value}>{value}</option>)}</select></div>

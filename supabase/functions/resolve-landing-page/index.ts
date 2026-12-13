@@ -8,6 +8,10 @@ const json = (body: Record<string, unknown>, status = 200) => Response.json(body
 const unavailable = () => json({ error: 'Esta página não está disponível.' }, 404);
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROPERTY_COLUMNS = 'id,titulo,finalidade,tipo,preco,cidade,bairro,quartos,suites,vagas,area_util,caracteristicas,foto_principal,fotos,status,corretor_id,visibilidade';
+const visibleCreci = (value: unknown) => {
+  const creci = typeof value === 'string' ? value.trim() : '';
+  return /^(?:ES\s*[-/]?\s*)?1234$/i.test(creci) ? '' : creci;
+};
 
 export default {
   fetch: withSupabase({ auth: 'none' }, async (request, context) => {
@@ -76,7 +80,7 @@ export default {
         whatsapp: typeof page.whatsapp === 'string' ? page.whatsapp.replace(/\D/g, '') : '',
         published: true,
         brokerName: profileResult.data.full_name || 'Corretor',
-        creci: profileResult.data.creci || '',
+        creci: visibleCreci(profileResult.data.creci),
         agencyName,
         pixelId: page.pixel_id || '',
         properties,

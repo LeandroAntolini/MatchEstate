@@ -36,7 +36,7 @@ export function Layout() {
       >
         <Header />
         <QuickLeadLauncher />
-        <div className="p-4 sm:p-6 flex-1 overflow-x-hidden">
+        <div className="p-4 pb-24 sm:p-6 flex-1 overflow-x-hidden">
           <Outlet />
         </div>
       </main>

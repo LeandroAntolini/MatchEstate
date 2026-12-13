@@ -23,11 +23,18 @@ export default {
 
     const { data: selection, error: selectionError } = await context.supabaseAdmin
       .from('client_public_selections')
-      .select('id,property_ids,created_at,expires_at,revoked_at')
+      .select('id,client_id,property_ids,created_at,expires_at,revoked_at')
       .eq('token_hash', await hashToken(body.token))
       .maybeSingle();
     if (selectionError) return json({ error: 'Não foi possível abrir esta seleção.' }, 500);
     if (!selection || !isActiveShare(selection)) return unavailable();
+
+    const { data: client, error: clientError } = await context.supabaseAdmin
+      .from('clients').select('corretor_id').eq('id', selection.client_id).maybeSingle();
+    if (clientError || !client) return json({ error: 'Não foi possível validar a corretora desta seleção.' }, 500);
+    const { data: broker, error: brokerError } = await context.supabaseAdmin
+      .from('profiles').select('full_name,telefone').eq('id', client.corretor_id).maybeSingle();
+    if (brokerError || !broker) return json({ error: 'Não foi possível carregar o contato da corretora.' }, 500);
 
     const { data: properties, error: propertiesError } = await context.supabaseAdmin
       .from('properties')
@@ -63,6 +70,10 @@ export default {
       .update({ last_viewed_at: viewedAt }).eq('id', selection.id);
     if (lastViewedError) return json({ error: 'Não foi possível atualizar a visualização.' }, 500);
 
-    return json({ selection: { createdAt: selection.created_at, expiresAt: selection.expires_at }, properties: output });
+    return json({
+      selection: { createdAt: selection.created_at, expiresAt: selection.expires_at },
+      broker: { name: broker.full_name || 'Corretora', phone: typeof broker.telefone === 'string' ? broker.telefone.replace(/\D/g, '') : '' },
+      properties: output,
+    });
   }),
 };

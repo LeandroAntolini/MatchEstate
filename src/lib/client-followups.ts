@@ -3,6 +3,7 @@ export interface ClientFollowup {
   updated_at: string; updated_by: string;
   cadence_step: number | null; cadence_anchor: string | null; is_automatic: boolean; completed_at: string | null;
 }
+export const FOLLOWUP_OFFSETS = [0, 1, 3, 7, 15] as const;
 export type ClientMessageTemplate = { template_key: string; message: string };
 export type FollowupClient = {
   nome: string; telefone?: string | null; funnel_stage: string; ultimo_contato?: string | null;
@@ -85,4 +86,23 @@ export function followupGroup(due: string, today: string) {
 export function displayFollowupDate(date: string) {
   const [year, month, day] = date.split('-');
   return `${day}/${month}/${year}`;
+}
+
+export function cadenceSchedule(followup: ClientFollowup) {
+  if (!followup.is_automatic || !followup.cadence_anchor) return [];
+  const step = Math.min(Math.max(followup.cadence_step ?? 0, 0), 5);
+  const currentOffset = FOLLOWUP_OFFSETS[Math.min(step, FOLLOWUP_OFFSETS.length - 1)];
+  return FOLLOWUP_OFFSETS.map((offset, index) => {
+    const planned = addDays(followup.cadence_anchor!, offset);
+    const due = index >= step && step < FOLLOWUP_OFFSETS.length && followup.due_on
+      ? addDays(followup.due_on, offset - currentOffset)
+      : planned;
+    return { day: `D${offset}`, dueOn: due, state: index < step ? 'concluído' as const : index === step && step < 5 && followup.due_on ? 'próximo' as const : step >= 5 ? 'concluído' as const : 'futuro' as const };
+  });
+}
+
+function addDays(date: string, days: number) {
+  const result = new Date(`${date}T12:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
 }

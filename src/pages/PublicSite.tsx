@@ -20,6 +20,7 @@ import {
   Zap
 } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
+import { visibleCreci } from '../lib/utils';
 import { cn, formatCurrency } from '../lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -386,7 +387,7 @@ export default function PublicSite() {
                 <span className="text-white font-bold">Atendimento via WhatsApp</span>
               </div>
               <div className="pt-4">
-                {!!broker?.creci?.trim() && <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">CRECI: {broker.creci}</p>}
+                {!!visibleCreci(broker?.creci) && <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest">CRECI: {visibleCreci(broker?.creci)}</p>}
               </div>
             </div>
           </div>

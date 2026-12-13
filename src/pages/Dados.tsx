@@ -81,7 +81,7 @@ export default function Dados() {
                 </div>
                 <div>
                   <h3 className="font-bold text-gray-900">{clientStyle ? 'Clientes' : 'Imóveis'}</h3>
-                  <p className="text-xs text-gray-500">Importar ou exportar CSV</p>
+                  <p className="text-xs text-gray-500">Importar CSV ou Excel (.xlsx) e exportar CSV</p>
                 </div>
               </div>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -100,7 +100,7 @@ export default function Dados() {
         <AlertCircle className="text-blue-600 shrink-0" size={22} />
         <div>
           <h2 id="import-status" className="font-bold text-blue-900">Importação segura</h2>
-          <p className="text-sm text-blue-800 mt-1">Confira as colunas e a prévia antes de confirmar. Clientes com WhatsApp já cadastrado são ignorados; nenhum registro existente é sobrescrito. Arquivos do Excel ou Google Sheets devem ser salvos como CSV UTF-8.</p>
+          <p className="text-sm text-blue-800 mt-1">Importe CSV ou arquivo Excel (.xlsx). Confira o mapeamento e a prévia antes de confirmar. Clientes com WhatsApp já cadastrado são ignorados; nenhum registro existente é sobrescrito.</p>
         </div>
       </section>
       {importKind && <DataImportWizard kind={importKind} visibility={importVisibility} onClose={() => setImportKind(null)} />}

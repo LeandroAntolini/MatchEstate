@@ -3,6 +3,7 @@ import { whatsappUrl } from '../lib/simple-client';
 import { RecordSharing } from '../components/RecordSharing';
 import { PrivateImage } from '../components/PrivateImage';
 import { ClientFollowupPanel } from '../components/ClientFollowupPanel';
+import { DiscardMatchDialog, type MatchDiscardCategory } from '../components/DiscardMatchDialog';
 "use client";
 
 import React, { useMemo, useState } from 'react';
@@ -64,6 +65,8 @@ export default function ClienteDetalhes() {
   const [editingContent, setEditingContent] = useState('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isSendingSelection, setIsSendingSelection] = useState(false);
+  const [matchToDiscard, setMatchToDiscard] = useState<any | null>(null);
+  const [isDiscardingMatch, setIsDiscardingMatch] = useState(false);
 
   // Busca o cliente
   const { data: client, isLoading, error: clientError } = useQuery({
@@ -236,21 +239,27 @@ export default function ClienteDetalhes() {
     }
   };
 
-  const discardClientMatch = async (match: any) => {
+  const discardClientMatch = async (match: any, category: MatchDiscardCategory, note: string) => {
     if (!client) return;
-    const reason = window.prompt('Por que este imóvel não serve? (opcional)');
-    if (reason === null) return;
     const existing = persistedMatches.find((item: any) => item.client_id === client.id && item.property_id === match.properties.id);
-    const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason: reason.trim().slice(0, 500) } };
-    const result = existing
-      ? await supabase.from('matches').update(payload).eq('id', existing.id)
-      : await supabase.from('matches').insert([{ client_id: client.id, property_id: match.properties.id, ...payload }]);
-    if (result.error) { toast.error(`Não foi possível descartar: ${result.error.message}`); return; }
-    await queryClient.invalidateQueries({ queryKey: ['client_matches', id] });
-    await queryClient.invalidateQueries({ queryKey: ['persisted_matches'] });
-    await queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] });
-    await queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] });
-    toast.success('Imóvel descartado para este cliente.');
+    setIsDiscardingMatch(true);
+    try {
+      const payload = { status: 'Descartado', score: match.score, detalhes: { ...match.details, discard_reason_category: category, discard_reason: note.slice(0, 500) } };
+      const result = existing
+        ? await supabase.from('matches').update(payload).eq('id', existing.id)
+        : await supabase.from('matches').insert([{ client_id: client.id, property_id: match.properties.id, ...payload }]);
+      if (result.error) throw result.error;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['client_matches', id] }),
+        queryClient.invalidateQueries({ queryKey: ['persisted_matches'] }),
+        queryClient.invalidateQueries({ queryKey: ['persisted_matches_count'] }),
+        queryClient.invalidateQueries({ queryKey: ['sidebar_persisted_matches'] }),
+      ]);
+      setMatchToDiscard(null);
+      toast.success('Imóvel descartado e registrado no histórico do cliente.');
+    } catch (error: any) {
+      toast.error(`Não foi possível descartar: ${error.message}`);
+    } finally { setIsDiscardingMatch(false); }
   };
 
   const latestViewedSelection = selectionLinks.find((selection: any) => selection.last_viewed_at);
@@ -529,7 +538,7 @@ export default function ClienteDetalhes() {
               </div>
             </div>
 
-            {canEditClient && <div className="mb-8"><ClientFollowupPanel clientId={client.id} clientName={client.nome} archived={client.status === 'Inativo'} /></div>}
+            {canEditClient && <div className="mb-8"><ClientFollowupPanel clientId={client.id} clientName={client.nome} archived={client.status === 'Inativo'} cancelled={client.status === 'Inativo' || ['Venda Concluída', 'Perdido / Arquivado'].includes(client.funnel_stage)} /></div>}
 
             {canEditClient && <ClientVisits client={client} />}
 
@@ -640,14 +649,19 @@ export default function ClienteDetalhes() {
                     <div className="text-right"><p className="text-sm font-black text-gray-900">{formatCurrency(match.properties?.preco || 0)}</p><p className="mt-1 text-xs text-gray-500">{formatCount(match.properties?.quartos || 0, 'quarto')} · {formatCount(match.properties?.vagas || 0, 'vaga')} · {match.properties?.area_util || 0} m²</p></div>
                   </div>
                   <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Por que combina</p><p className="mt-1 text-sm leading-relaxed text-gray-700">{match.explanation.summary}</p></div>
-                  <div className="mt-3 flex justify-end"><button type="button" onClick={() => void discardClientMatch(match)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">Não serve · descartar</button></div>
+                  <div className="mt-3 flex justify-end"><button type="button" onClick={() => setMatchToDiscard(match)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">Não serve · descartar</button></div>
                 </div>
               ))}
               {matches.length === 0 && <p className="text-center text-gray-400 text-sm italic">Nenhum imóvel disponível atende aos critérios de compatibilidade (50% ou mais).</p>}
             </div>
+            {persistedMatches.some((item: any) => item.status === 'Descartado') && <section aria-label="Histórico de matches descartados" className="mt-6 border-t border-gray-200 pt-5"><h4 className="mb-3 text-sm font-bold text-gray-800">Imóveis descartados</h4><ul className="space-y-2">{persistedMatches.filter((item: any) => item.status === 'Descartado').map((item: any) => {
+              const property = availableProperties.find((candidate: any) => candidate.id === item.property_id);
+              return <li key={item.id} className="rounded-lg border border-rose-100 bg-rose-50/50 px-3 py-2 text-sm"><p className="font-semibold text-gray-800">{property?.titulo || 'Imóvel indisponível'}</p><p className="mt-1 text-xs text-gray-600">Motivo: {item.detalhes?.discard_reason_category || 'Outro'}{item.detalhes?.discard_reason ? ` · ${item.detalhes.discard_reason}` : ''}</p></li>;
+            })}</ul></section>}
           </div>
         </div>
       </div>
+      {matchToDiscard && <DiscardMatchDialog propertyTitle={matchToDiscard.properties?.titulo || 'Imóvel'} busy={isDiscardingMatch} onCancel={() => setMatchToDiscard(null)} onConfirm={(category, note) => discardClientMatch(matchToDiscard, category, note)} />}
     </div>
   );
 }
