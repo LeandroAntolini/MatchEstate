@@ -476,7 +476,7 @@ export default function ClienteDetalhes() {
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="p-3 bg-green-50 text-green-600 rounded-2xl hover:bg-green-100 transition-colors"
-                  title="Mandar mensagem no WhatsApp"
+                  title="Abrir conversa no WhatsApp; registre o contato depois"
                 >
                   <MessageSquare size={20} />
                 </a>
@@ -496,6 +496,14 @@ export default function ClienteDetalhes() {
           <div className="bg-white rounded-[32px] border border-gray-100 p-6 shadow-sm space-y-4">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Atendimento</h3>
             <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-gray-500">Situação</span>
+                <span className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">{client.attendance_status || 'Em atendimento'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500">Primeiro contato</span>
+                <span className="text-sm font-bold text-gray-900">{client.first_contact_at ? formatDate(client.first_contact_at) : 'Pendente'}</span>
+              </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500">Responsável</span>
                 {canTransfer ? (
@@ -665,3 +673,4 @@ export default function ClienteDetalhes() {
     </div>
   );
 }
+
