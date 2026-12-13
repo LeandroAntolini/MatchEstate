@@ -42,6 +42,7 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [driveSearchQuery, setDriveSearchQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -51,6 +52,7 @@ export function Header() {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsFocused(false);
+        setIsMobileSearchOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -162,6 +164,7 @@ export function Header() {
     navigate(path);
     setSearchQuery('');
     setIsFocused(false);
+    setIsMobileSearchOpen(false);
   };
 
   return (
@@ -185,21 +188,25 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-2xl">
+        <button type="button" aria-label="Abrir busca global" aria-expanded={isMobileSearchOpen} onClick={() => { setIsMobileSearchOpen(true); setIsFocused(true); }} className="sm:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 text-gray-600" ><Search size={18} /></button>
         {/* Global Search Container */}
-        <div ref={containerRef} className="relative group flex-1 min-w-0 max-w-md z-[160]">
+        <div ref={containerRef} className={cn('relative group flex-1 min-w-0 max-w-md z-[160]', isMobileSearchOpen ? 'fixed left-2 right-2 top-[4.5rem] z-[230] w-auto max-w-none rounded-xl border border-gray-200 bg-white p-3 shadow-xl sm:static sm:w-auto sm:max-w-md sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none' : 'hidden sm:block')}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-secondary transition-colors" size={18} />
             <input 
               type="text" 
-              placeholder="Buscar..."
+              placeholder="Buscar no CRM..."
+              autoFocus={isMobileSearchOpen}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setIsFocused(true);
               }}
               onFocus={() => setIsFocused(true)}
-              className="w-full min-w-0 pl-9 pr-8 sm:pl-10 sm:pr-10 py-2 bg-gray-50 border border-transparent rounded-xl focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition-all text-sm font-medium"
+              onKeyDown={event => { if (event.key === 'Escape') { setIsFocused(false); setIsMobileSearchOpen(false); } }}
+              className="w-full min-w-0 pl-9 pr-10 py-3 sm:pl-10 sm:pr-10 sm:py-2 bg-gray-50 border border-transparent rounded-xl focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition-all text-sm font-medium"
             />
+            <button type="button" aria-label="Fechar busca" onClick={() => { setIsFocused(false); setIsMobileSearchOpen(false); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-gray-100 sm:hidden"><X size={17} /></button>
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
