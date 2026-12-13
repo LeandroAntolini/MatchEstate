@@ -51,6 +51,8 @@ const FUNNEL_STAGES: FunnelStage[] = [
 
 const CLIENT_STAGE_TABS = [
   { id: 'todos', label: 'Todos', stages: [] },
+  { id: 'aguardando-primeiro-contato', label: 'Aguardando 1º contato', stages: [], attendanceStatus: 'Aguardando primeiro contato' },
+  { id: 'aguardando-cliente', label: 'Aguardando cliente', stages: [], attendanceStatus: 'Aguardando cliente' },
   { id: 'leads', label: 'Leads e visitas', stages: ['Novo Lead', 'Em Atendimento', 'Visita Agendada'] },
   { id: 'propostas', label: 'Propostas abertas', stages: ['Proposta Enviada', 'Aguardando Resposta', 'Assinando Contrato', 'Finalizando Compra'] },
   { id: 'vendas', label: 'Vendas concluídas', stages: ['Venda Concluída'] },
@@ -207,6 +209,8 @@ export default function Clientes() {
         matchesStage = !TERMINAL_CLIENT_STAGES.has(client.funnel_stage) && !clientsWithUpcomingFollowup.has(client.id);
       } else if (client.status !== 'Inativo' && selectedTab.id === 'sem-retorno-3dias') {
         matchesStage = clientsWithoutRecentContact.has(client.id);
+      } else if (client.status !== 'Inativo' && 'attendanceStatus' in selectedTab) {
+        matchesStage = client.attendance_status === selectedTab.attendanceStatus;
       } else if (client.status !== 'Inativo' && selectedTab.id === 'perdidos') {
         matchesStage = selectedTab.stages.some(stage => stage === client.funnel_stage);
       } else if (client.status !== 'Inativo') {
@@ -399,6 +403,7 @@ export default function Clientes() {
                       </div>
                       <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-gray-600">{interest}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
+                        <span className="rounded-full bg-blue-50 px-2 py-1 font-semibold text-blue-800">{client.attendance_status || 'Em atendimento'}</span>
                         <span className="rounded-full bg-gray-100 px-2 py-1 font-semibold text-gray-600">{daysInStage} {daysInStage === 1 ? 'dia' : 'dias'} na etapa</span>
                         {idleDays > 3 && client.funnel_stage !== 'Venda Concluída' && <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 font-bold text-rose-700"><AlertTriangle size={11} /> {idleDays} dias sem retorno</span>}
                       </div>
@@ -453,6 +458,7 @@ export default function Clientes() {
                   <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border inline-block", getStatusColor(client.funnel_stage))}>
                     {client.funnel_stage}
                   </span>
+                  <span className="ml-1.5 rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800 inline-block">{client.attendance_status || 'Em atendimento'}</span>
                 </div>
 
                 {/* Perfil de Interesse Compacto */}
@@ -518,3 +524,4 @@ export default function Clientes() {
     </div>
   );
 }
+
