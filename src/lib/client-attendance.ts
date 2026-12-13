@@ -9,10 +9,11 @@ export async function saveFollowup(clientId: string, action: string, dueOn: stri
   const { error } = await supabase.rpc('save_client_followup', { p_client_id: clientId, p_action: action.trim(), p_due_on: dueOn, p_expected_version: version });
   if (error) throw attendanceError(error);
 }
-export async function registerContact(input: {clientId: string; description: string; action: string | null; dueOn: string | null; version: number; requestId: string}) {
+export async function registerContact(input: {clientId: string; description: string; action: string | null; dueOn: string | null; version: number; requestId: string; attendanceStatus: 'Em atendimento' | 'Aguardando cliente'}) {
   const { error } = await supabase.rpc('register_client_contact', {
     p_client_id: input.clientId, p_description: input.description.trim(), p_next_action: input.action,
     p_due_on: input.dueOn, p_expected_version: input.version, p_request_id: input.requestId,
+    p_attendance_status: input.attendanceStatus,
   });
   if (error) throw attendanceError(error);
 }
@@ -31,3 +32,4 @@ export async function confirmDuplicateClient(phone: string, email: string, exclu
   const duplicates = await findDuplicateClients(phone, email, excludeId);
   return !duplicates.length || window.confirm(`Já existe cadastro com este telefone ou email: ${duplicates.map(c => c.nome).join(', ')}. Deseja salvar mesmo assim?`);
 }
+
