@@ -160,7 +160,7 @@ export function Sidebar() {
           >
             {isSidebarOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
           </button>
-          <button onClick={toggleSidebar} className="p-1 hover:bg-white/10 rounded-md transition-colors lg:hidden"><X size={20} /></button>
+          {isSidebarOpen && <button type="button" aria-label="Fechar menu" onClick={toggleSidebar} className="p-1 hover:bg-white/10 rounded-md transition-colors lg:hidden"><X size={20} /></button>}
         </div>
 
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
