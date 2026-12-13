@@ -7,12 +7,14 @@ import {
   User, 
   ChevronRight, 
   LogOut, 
+  Lock,
   Building, 
   Building2, 
   Users, 
   Loader2,
   X,
-  ArrowRight
+  ArrowRight,
+  Settings
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store';
@@ -22,6 +24,8 @@ import { supabase } from '../integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { matchesConstructionSearch, type ConstructionMaterial } from '../lib/construction-materials';
 import { googleDriveStatus, searchGoogleDrive } from '../lib/google-drive';
+import { saveViewPreference } from '../lib/view-preference';
+import toast from 'react-hot-toast';
 
 type GlobalConstructionSearchResult = { id: string; nome: string; materiais: ConstructionMaterial[] };
 
@@ -30,7 +34,7 @@ function normalizeSearch(value: string) {
 }
 
 export function Header() {
-  const { notifications, user, toggleSidebar } = useAppStore();
+  const { notifications, user, toggleSidebar, globalViewMode, setGlobalViewMode } = useAppStore();
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const unreadCount = notifications.filter(n => !n.lida).length;
@@ -38,7 +42,9 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [driveSearchQuery, setDriveSearchQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   // Close search on click outside
   useEffect(() => {
@@ -49,6 +55,14 @@ export function Header() {
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    function handleProfileClickOutside(event: MouseEvent) {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setIsProfileMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleProfileClickOutside);
+    return () => document.removeEventListener('mousedown', handleProfileClickOutside);
   }, []);
 
   // Fetch all entities to search through with caching
@@ -326,7 +340,10 @@ export function Header() {
           )}
         </div>
 
-
+        <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-gray-200 bg-gray-100 p-0.5 sm:gap-1 sm:p-1" aria-label="Visão dos dados">
+          <button type="button" aria-pressed={globalViewMode === 'meu'} onClick={() => { if (user?.agencyId) saveViewPreference(user.id, 'meu'); setGlobalViewMode('meu'); }} className={cn('inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'meu' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Lock size={13} />Meus</button>
+          {user?.agencyId && user.role !== 'Parceiro' && <button type="button" aria-pressed={globalViewMode === 'agencia'} onClick={() => { saveViewPreference(user.id, 'agencia'); setGlobalViewMode('agencia'); }} className={cn('inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors sm:gap-1.5 sm:px-2.5 sm:text-xs', globalViewMode === 'agencia' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800')}><Building size={13} />Agência</button>}
+        </div>
       </div>
 
       <div className="flex items-center gap-4 shrink-0">
@@ -344,26 +361,25 @@ export function Header() {
 
         <div className="h-8 w-px bg-gray-200 mx-1" />
 
-        <div className="flex items-center gap-2">
-          <button className="flex items-center gap-2 p-1 hover:bg-gray-100 rounded-lg transition-colors group text-left">
+        <div ref={profileMenuRef} className="relative flex items-center">
+          <button type="button" aria-haspopup="menu" aria-expanded={isProfileMenuOpen} onClick={() => setIsProfileMenuOpen(open => !open)} className="flex items-center gap-2 p-1 hover:bg-gray-100 rounded-lg transition-colors group text-left">
             <img 
               src={user?.foto || 'https://i.pravatar.cc/150?u=default'} 
               alt={user?.nome} 
-              className="w-8 h-8 rounded-full border border-gray-200"
+              className="w-8 h-8 rounded-full border border-gray-200 object-cover"
             />
             <div className="hidden sm:block">
               <p className="text-xs font-semibold text-gray-900 leading-none truncate max-w-[100px]">{user?.nome || 'Usuário'}</p>
               <p className="text-[10px] text-gray-500 mt-1 leading-none">Minha Conta</p>
             </div>
+            <ChevronRight size={14} className="hidden sm:block rotate-90 text-gray-400" />
           </button>
-          
-          <button 
-            onClick={signOut}
-            className="p-2 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
-            title="Sair"
-          >
-            <LogOut size={18} />
-          </button>
+          {isProfileMenuOpen && <div role="menu" className="absolute right-0 top-full z-[220] mt-2 w-52 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl">
+            <button role="menuitem" onClick={() => { setIsProfileMenuOpen(false); navigate('/configuracoes?secao=perfil'); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-gray-50"><User size={16} />Perfil</button>
+            <button role="menuitem" onClick={() => { setIsProfileMenuOpen(false); navigate('/configuracoes'); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-gray-50"><Settings size={16} />Configurações</button>
+            <div className="my-1 border-t border-gray-100" />
+            <button role="menuitem" onClick={() => { void signOut().catch(() => toast.error('Não foi possível sair. Tente novamente.')); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50"><LogOut size={16} />Sair</button>
+          </div>}
         </div>
       </div>
     </header>

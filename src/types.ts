@@ -2,6 +2,7 @@ export type PropertyType = 'Apartamento' | 'Casa' | 'Cobertura' | 'Terreno' | 'C
 export type PropertyStatus = 'Disponível' | 'Reservado' | 'Vendido' | 'Locação' | 'Inativo';
 export type PropertyOrigin = 'Interno' | 'Parceria' | 'Construtora';
 export type ClientStatus = 'Ativo' | 'Inativo' | 'Negociando' | 'Fechado';
+export type ClientOrigin = 'Direto' | 'Instagram' | 'Facebook' | 'Google' | 'Indicação' | 'Portal' | 'Imobiliária' | 'WhatsApp' | 'LandingPage' | 'Placa' | 'TikTok';
 export type FunnelStage = 
   | 'Novo Lead' 
   | 'Em Atendimento' 
@@ -58,8 +59,11 @@ export interface Client {
   foto?: string;
   permitirMatch: boolean;
   visibilidade: 'Privado' | 'Agencia';
-  origem: 'Direto' | 'Instagram' | 'Facebook' | 'Google' | 'Indicação' | 'Portal' | 'Imobiliária';
+  origem: ClientOrigin;
   campanha?: string;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
   ultimo_contato?: string;
   perfilInteresse: {
     tipos: PropertyType[];
@@ -100,6 +104,7 @@ export interface Property {
   finalidade: 'Venda' | 'Aluguel';
   origem: PropertyOrigin;
   preco: number;
+  comissaoPercentual?: number;
   condominio?: number;
   iptu?: number;
   areaUtil: number;

@@ -422,6 +422,12 @@ verify_jwt = false
 [functions.resolve-landing-page]
 verify_jwt = false
 
+[functions.create-client-selection]
+verify_jwt = true
+
+[functions.resolve-client-selection]
+verify_jwt = false
+
 [functions.mcp-account]
 verify_jwt = false
 

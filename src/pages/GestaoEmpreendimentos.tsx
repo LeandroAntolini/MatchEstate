@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { cn, formatCurrency, formatDate } from '../lib/utils';
+import { cn, formatCount, formatCurrency, formatDate } from '../lib/utils';
 import { useAuth } from '../components/AuthProvider';
 import { compressImage } from '../lib/image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -357,7 +357,7 @@ export default function GestaoEmpreendimentos() {
       if (sorted.length === 1) return sorted[0];
       return sorted.slice(0, -1).join(', ') + ' e ' + sorted[sorted.length - 1];
     }
-    return `${prop.quartos} Quartos`;
+    return formatCount(Number(prop.quartos) || 0, 'quarto');
   };
 
   const handleOpenShare = (prop: any) => {
@@ -798,7 +798,7 @@ export default function GestaoEmpreendimentos() {
                   <input type="number" placeholder="Total de andares" value={formData.andar} onChange={e => setFormData({...formData, andar: e.target.value})} className="w-full px-4 py-4 bg-gray-50 border-none rounded-2xl font-medium outline-none" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Local Lazer</label>
+                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Posição</label>
                   <select 
                     value={formData.lazer_localizacao} 
                     onChange={e => setFormData({...formData, lazer_localizacao: e.target.value as any})}
