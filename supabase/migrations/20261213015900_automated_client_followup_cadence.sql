@@ -102,8 +102,8 @@ create trigger clients_followup_cadence
   after insert or update of funnel_stage,status on public.clients
   for each row execute function private.reset_client_followup_after_stage_change();
 
-create or replace function public.save_client_followup(p_client_id uuid,p_action text,p_due_on date,p_expected_version integer)
-returns void language plpgsql security invoker set search_path='' as $$
+create or replace function private.save_client_followup(p_client_id uuid,p_action text,p_due_on date,p_expected_version integer)
+returns void language plpgsql security definer set search_path='' as $$
 declare v_version integer;
 begin
   if not private.record_access('client',p_client_id,true) then raise exception 'Sem permissão para este cliente'; end if;
@@ -123,6 +123,15 @@ begin
   end if;
 end;
 $$;
+revoke all on function private.save_client_followup(uuid,text,date,integer) from public,anon,authenticated;
+grant execute on function private.save_client_followup(uuid,text,date,integer) to authenticated;
+
+create or replace function public.save_client_followup(p_client_id uuid,p_action text,p_due_on date,p_expected_version integer)
+returns void language sql security invoker set search_path='' as $$
+  select private.save_client_followup(p_client_id,p_action,p_due_on,p_expected_version)
+$$;
+revoke all on function public.save_client_followup(uuid,text,date,integer) from public,anon,authenticated;
+grant execute on function public.save_client_followup(uuid,text,date,integer) to authenticated;
 
 create or replace function public.register_client_contact(p_client_id uuid,p_description text,p_next_action text,p_due_on date,p_expected_version integer,p_request_id uuid)
 returns void language plpgsql security invoker set search_path='' as $$

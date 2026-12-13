@@ -6,7 +6,7 @@ import {
   PROPERTY_PHOTO_URL_SECONDS,
   safePhotoPaths,
   toPublicProperty,
-} from '../_shared/property-share.js';
+} from './_shared/property-share.js';
 
 const json = (body: Record<string, unknown>, status = 200) => Response.json(body, {
   status,

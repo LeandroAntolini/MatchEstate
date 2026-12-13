@@ -10,7 +10,7 @@ export type FollowupClient = {
 };
 
 export const FOLLOWUP_TEMPLATE_DEFINITIONS = [
-  { key: 'novo_lead_d0', label: 'Novo lead · D0', sample: 'Oi, Ana! Sou Leandro, corretor em Vila Velha. Vi seu interesse em apartamento para comprar em Itapuã. Posso te mandar algumas opções que combinam com o que você procura?', message: 'Oi, {nome}! Sou {corretor} em {cidade_corretor}. Vi seu interesse em {interesse}. Posso te mandar algumas opções que combinam com o que você procura?' },
+  { key: 'novo_lead_d0', label: 'Novo lead · D0', sample: 'Oi, Ana! Sou Vanessa, corretora aqui em Vila Velha. Vi seu interesse em apartamento para comprar em Itapuã. Posso te mandar algumas opções que combinam com o que você procura?', message: 'Oi, {nome}! Sou {corretor} em {cidade_corretor}. Vi seu interesse em {interesse}. Posso te mandar algumas opções que combinam com o que você procura?' },
   { key: 'sem_resposta_d1', label: 'Sem resposta · D1', sample: 'Oi, Ana, tudo bem? Passando para saber se você conseguiu ver as opções que te mandei. Quer que eu filtre por Itapuã dentro da faixa de R$ 400.000 a R$ 700.000?', message: 'Oi, {nome}, tudo bem? Passando para saber se você conseguiu ver as opções que te mandei. Quer que eu filtre por {bairros} dentro da faixa de {faixa_preco}?' },
   { key: 'lembrete_d3', label: 'Acompanhamento · D3', sample: 'Oi, Ana! Ainda posso ajudar a encontrar um imóvel que combine com o que você procura. Quer continuar a busca?', message: 'Oi, {nome}! Ainda posso ajudar a encontrar um imóvel que combine com o que você procura. Quer continuar a busca?' },
   { key: 'lembrete_d7', label: 'Acompanhamento · D7', sample: 'Oi, Ana! Estou por aqui caso queira retomar a busca. Posso atualizar as opções para você.', message: 'Oi, {nome}! Estou por aqui caso queira retomar a busca. Posso atualizar as opções para você.' },
@@ -38,7 +38,8 @@ export function renderFollowupMessage(template: string, client: FollowupClient, 
   const min = money(profile.orcamentoMin);
   const max = money(profile.orcamentoMax);
   const priceRange = min && max ? `${min} a ${max}` : max ? `até ${max}` : min ? `a partir de ${min}` : '';
-  const interest = [types, purpose && (purpose === 'Comprar' ? 'para comprar' : `para ${purpose.toLowerCase()}`), city && `em ${city}`].filter(Boolean).join(' ');
+  const freeInterest = typeof profile.descricao_livre === 'string' ? profile.descricao_livre.trim() : '';
+  const interest = freeInterest || [types, purpose && (purpose === 'Comprar' ? 'para comprar' : `para ${purpose.toLowerCase()}`), city && `em ${city}`].filter(Boolean).join(' ');
   const values: Record<string, string> = {
     nome: client.nome?.trim() ?? '', interesse: interest, bairros: neighborhoods, faixa_preco: priceRange,
     corretor: brokerName.trim() || 'corretor(a)', cidade_corretor: brokerCity.trim() || 'Vila Velha',

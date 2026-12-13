@@ -1,5 +1,5 @@
 import { withSupabase } from '@supabase/server';
-import { canManagePropertyShare, PROPERTY_PHOTO_URL_SECONDS, safePhotoPaths, toPublicProperty } from '../_shared/property-share.js';
+import { canManagePropertyShare, PROPERTY_PHOTO_URL_SECONDS, safePhotoPaths, toPublicProperty } from './_shared/property-share.js';
 
 const json = (body: Record<string, unknown>, status = 200) => Response.json(body, {
   status,
@@ -18,7 +18,7 @@ export default {
 
     const { data: page, error: pageError } = await context.supabaseAdmin
       .from('broker_landing_pages')
-      .select('broker_id,slug,headline,intro,whatsapp,property_ids,published')
+      .select('broker_id,slug,headline,intro,whatsapp,property_ids,published,pixel_id')
       .eq('slug', body.slug)
       .eq('published', true)
       .maybeSingle();
@@ -78,6 +78,7 @@ export default {
         brokerName: profileResult.data.full_name || 'Corretor',
         creci: profileResult.data.creci || '',
         agencyName,
+        pixelId: page.pixel_id || '',
         properties,
       },
     });

@@ -30,7 +30,7 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { cn, formatDate, formatCurrency } from '../lib/utils';
+import { cn, formatDate, formatCurrency, formatBrazilianPhone } from '../lib/utils';
 import { useAppStore } from '../store';
 import { useMatchCalculator } from '../hooks/useMatchCalculator';
 import toast from 'react-hot-toast';
@@ -435,7 +435,7 @@ export default function Clientes() {
                         <h3 className="font-bold text-gray-900 truncate text-sm group-hover:text-secondary transition-colors">{client.nome}</h3>
                         {client.visibilidade === 'Privado' ? <Lock size={10} className="text-gray-400" /> : <Building size={10} className="text-indigo-400" />}
                       </div>
-                      <p className="text-[11px] text-gray-500 flex items-center gap-1"><Phone size={10} /> {client.telefone}</p>
+                      <p className="text-[11px] text-gray-500 flex items-center gap-1"><Phone size={10} /> {formatBrazilianPhone(client.telefone)}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-0.5 shrink-0">

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import Papa from 'papaparse';
+import readXlsxFile from 'read-excel-file/browser';
 import { CheckCircle2, FileSpreadsheet, Loader2, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../integrations/supabase/client';
+import { formatCount } from '../lib/utils';
 import { CLIENT_ORIGINS, IMPORT_FIELDS, PROPERTY_TYPES, mappedText, normalizeHeader, normalizeImportWhatsApp, normalizeWhatsAppDigits, parseBrazilianNumber, parsePriceRange, suggestColumnMapping, type ImportKind } from '../lib/data-import';
 
 type ImportRow = { line: number; data: Record<string, unknown>; error: string | null; duplicate: boolean };
@@ -126,6 +128,23 @@ export function DataImportWizard({ kind, visibility, onClose }: Props) {
     if (!file) return;
     setParseError(''); setParseWarnings([]); setResult(null); setRows([]); setHeaders([]); setIsCheckingPhones(false);
     setExistingPhones(new Set()); setFileName(file.name);
+    if (/\.xlsx$/i.test(file.name)) {
+      void readXlsxFile(file).then(sheet => {
+        const [firstSheet] = sheet;
+        const [headerRow, ...dataRows] = firstSheet?.data ?? [];
+        const columns = (headerRow ?? []).map((value, index) => String(value ?? '').trim() || `Coluna ${index + 1}`);
+        const nonEmptyRows = dataRows.filter(row => row.some(value => String(value ?? '').trim() !== ''));
+        if (!columns.length) { setParseError('Não encontrei o cabeçalho. Use o modelo para conferir as colunas.'); return; }
+        if (!nonEmptyRows.length) { setParseError('O arquivo não contém linhas para importar.'); return; }
+        setHeaders(columns);
+        setRows(nonEmptyRows.map(row => Object.fromEntries(columns.map((column, index) => {
+          const value = row[index];
+          return [column, value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim()];
+        }))));
+        setMapping(suggestColumnMapping(kind, columns));
+      }).catch(() => setParseError('Não foi possível ler este XLSX. Salve como .xlsx padrão e tente novamente.'));
+      return;
+    }
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: 'greedy',
@@ -195,8 +214,8 @@ export function DataImportWizard({ kind, visibility, onClose }: Props) {
       <header className="flex items-start justify-between gap-4 border-b p-5 sm:p-6"><div><h2 id="import-title" className="text-lg font-bold text-gray-900">Importar {kind === 'clientes' ? 'clientes' : 'imóveis'}</h2><p className="mt-1 text-sm text-gray-500">Mapeie as colunas, confira a prévia e importe somente os registros válidos.</p></div><button type="button" aria-label="Fechar importação" disabled={isImporting} onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"><X size={20} /></button></header>
       <div className="space-y-5 overflow-y-auto p-5 sm:p-6">
         <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-4 py-5 text-center hover:border-secondary/50">
-          <Upload className="text-secondary" size={22} /><span className="text-sm font-semibold text-gray-800">{fileName || 'Escolha um arquivo CSV ou TSV'}</span><span className="text-xs text-gray-500">Planilhas do Excel ou Google Sheets: exporte/salve como CSV UTF-8</span>
-          <input className="sr-only" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={event => { handleFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+          <Upload className="text-secondary" size={22} /><span className="text-sm font-semibold text-gray-800">{fileName || 'Escolha um arquivo CSV, TSV ou XLSX'}</span><span className="text-xs text-gray-500">O arquivo é lido no navegador; confira o mapeamento e a prévia antes de importar.</span>
+          <input className="sr-only" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { handleFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
         </label>
         {parseError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{parseError}</p>}
         {parseWarnings.map((warning, index) => <p key={index} className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{warning}</p>)}
@@ -207,7 +226,7 @@ export function DataImportWizard({ kind, visibility, onClose }: Props) {
           {kind === 'clientes' && isCheckingPhones && <p role="status" className="flex items-center gap-2 text-xs text-gray-500"><Loader2 size={15} className="animate-spin" /> Conferindo WhatsApps já cadastrados...</p>}
           <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-gray-900">Prévia (primeiras 8 linhas)</h3><div className="flex gap-3 text-xs"><span className="text-emerald-700">{validRows.length} prontas</span><span className="text-amber-700">{duplicateCount} duplicadas</span><span className="text-rose-700">{errorRows.length} com erro</span></div></div>
             <div className="max-h-64 space-y-2 overflow-y-auto">{preview.slice(0, 8).map(row => <article key={row.line} className={`rounded-lg border p-3 text-xs ${row.error ? 'border-rose-200 bg-rose-50' : row.duplicate ? 'border-amber-200 bg-amber-50' : 'border-emerald-100 bg-emerald-50/40'}`}>
-              <div className="flex items-start gap-2"><span className="shrink-0 font-bold text-gray-500">Linha {row.line}</span><div className="min-w-0 flex-1 break-words text-gray-700">{kind === 'clientes' ? <p className="space-y-0.5"><span className="block">{String(row.data.nome || 'Sem nome')} · {String(row.data.telefone || 'Sem WhatsApp')} · {String(row.data.email || 'Sem e-mail')} · Origem: {String(row.data.origem || 'Direto')}</span><span className="block">Interesse: {String(row.data.interesse || 'Não informado')} · Bairros: {Array.isArray(row.data.bairros) ? row.data.bairros.join(', ') || 'Não informados' : 'Não informados'}</span>{Number(row.data.orcamentoMin) > 0 || Number(row.data.orcamentoMax) > 0 ? <span className="block">Faixa: {Number(row.data.orcamentoMin) > 0 ? priceLabel(Number(row.data.orcamentoMin)) : 'sem mínimo'} — {Number(row.data.orcamentoMax) > 0 ? priceLabel(Number(row.data.orcamentoMax)) : 'sem máximo'}</span> : null}</p> : <p><span className="block">{String(row.data.titulo || 'Sem título')} · {String(row.data.tipo || 'Sem tipo')} · {String(row.data.bairro || 'Sem bairro')}, {String(row.data.cidade || 'Sem cidade')} · {Number(row.data.preco) ? priceLabel(Number(row.data.preco)) : 'Sem preço'}</span><span className="block">{Number(row.data.quartos)} quartos · {Number(row.data.vagas)} vagas · {Number(row.data.area)} m² · {String(row.data.descricao || 'Sem descrição')}</span></p>}</div><span className={`shrink-0 font-bold ${row.error ? 'text-rose-700' : row.duplicate ? 'text-amber-800' : 'text-emerald-700'}`}>{row.error ? 'Erro' : row.duplicate ? 'Ignorar' : 'OK'}</span></div>
+              <div className="flex items-start gap-2"><span className="shrink-0 font-bold text-gray-500">Linha {row.line}</span><div className="min-w-0 flex-1 break-words text-gray-700">{kind === 'clientes' ? <p className="space-y-0.5"><span className="block">{String(row.data.nome || 'Sem nome')} · {String(row.data.telefone || 'Sem WhatsApp')} · {String(row.data.email || 'Sem e-mail')} · Origem: {String(row.data.origem || 'Direto')}</span><span className="block">Interesse: {String(row.data.interesse || 'Não informado')} · Bairros: {Array.isArray(row.data.bairros) ? row.data.bairros.join(', ') || 'Não informados' : 'Não informados'}</span>{Number(row.data.orcamentoMin) > 0 || Number(row.data.orcamentoMax) > 0 ? <span className="block">Faixa: {Number(row.data.orcamentoMin) > 0 ? priceLabel(Number(row.data.orcamentoMin)) : 'sem mínimo'} — {Number(row.data.orcamentoMax) > 0 ? priceLabel(Number(row.data.orcamentoMax)) : 'sem máximo'}</span> : null}</p> : <p><span className="block">{String(row.data.titulo || 'Sem título')} · {String(row.data.tipo || 'Sem tipo')} · {String(row.data.bairro || 'Sem bairro')}, {String(row.data.cidade || 'Sem cidade')} · {Number(row.data.preco) ? priceLabel(Number(row.data.preco)) : 'Sem preço'}</span><span className="block">{formatCount(Number(row.data.quartos), 'quarto')} · {formatCount(Number(row.data.vagas), 'vaga')} · {Number(row.data.area)} m² · {String(row.data.descricao || 'Sem descrição')}</span></p>}</div><span className={`shrink-0 font-bold ${row.error ? 'text-rose-700' : row.duplicate ? 'text-amber-800' : 'text-emerald-700'}`}>{row.error ? 'Erro' : row.duplicate ? 'Ignorar' : 'OK'}</span></div>
               {row.error && <p className="mt-1 pl-12 text-rose-800">{row.error}</p>}{row.duplicate && <p className="mt-1 pl-12 text-amber-800">WhatsApp já cadastrado ou repetido neste arquivo; será ignorado.</p>}
             </article>)}</div>
             <p className="text-[11px] text-gray-500">{kind === 'clientes' ? 'Clientes repetidos pelo WhatsApp são ignorados. Cadastros existentes nunca são alterados.' : 'Imóveis são sempre adicionados como novos; esta importação não altera cadastros existentes.'}</p>

@@ -165,7 +165,7 @@ export function Header() {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-[150] gap-4 sm:gap-6">
+    <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-2 sm:px-6 sticky top-0 z-[150] gap-2 sm:gap-6 min-w-0">
       
       {/* Botão Mobile de Abrir Sidebar - Totalmente isolado para evitar qualquer sobreposição de outros elementos */}
       <div className="lg:hidden shrink-0 z-[250] flex items-center justify-center">
@@ -184,21 +184,21 @@ export function Header() {
         </button>
       </div>
 
-      <div className="flex items-center gap-4 flex-1 max-w-2xl">
+      <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-2xl">
         {/* Global Search Container */}
-        <div ref={containerRef} className="relative group flex-1 max-w-md z-[160]">
+        <div ref={containerRef} className="relative group flex-1 min-w-0 max-w-md z-[160]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-secondary transition-colors" size={18} />
             <input 
               type="text" 
-              placeholder="Busca global (mín. 2 caracteres)..."
+              placeholder="Buscar..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setIsFocused(true);
               }}
               onFocus={() => setIsFocused(true)}
-              className="w-full pl-10 pr-10 py-2 bg-gray-50 border border-transparent rounded-xl focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition-all text-sm font-medium"
+              className="w-full min-w-0 pl-9 pr-8 sm:pl-10 sm:pr-10 py-2 bg-gray-50 border border-transparent rounded-xl focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition-all text-sm font-medium"
             />
             {searchQuery && (
               <button 

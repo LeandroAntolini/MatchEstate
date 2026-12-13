@@ -33,7 +33,7 @@ import {
   ChevronDown,
   MessageSquare
 } from 'lucide-react';
-import { cn, formatCurrency, formatDate, formatTime } from '../lib/utils';
+import { cn, formatCurrency, formatDate, formatTime, formatCount } from '../lib/utils';
 import { useAuth } from '../components/AuthProvider';
 import { useAppStore } from '../store';
 import toast from 'react-hot-toast';
@@ -637,7 +637,7 @@ export default function ClienteDetalhes() {
                   <div className="flex items-center gap-4">
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-100"><PrivateImage src={match.properties?.foto_principal || 'https://picsum.photos/200'} className="h-full w-full object-cover" alt="" /></div>
                     <div className="min-w-0 flex-1"><span className="rounded bg-amber-500 px-2 py-0.5 text-[10px] font-black text-white">{match.score}% MATCH</span><h4 className="mt-1 truncate font-bold text-gray-900">{match.properties?.titulo}</h4></div>
-                    <div className="text-right"><p className="text-sm font-black text-gray-900">{formatCurrency(match.properties?.preco || 0)}</p><p className="mt-1 text-xs text-gray-500">{match.properties?.quartos || 0} quartos · {match.properties?.vagas || 0} vagas · {match.properties?.area_util || 0} m²</p></div>
+                    <div className="text-right"><p className="text-sm font-black text-gray-900">{formatCurrency(match.properties?.preco || 0)}</p><p className="mt-1 text-xs text-gray-500">{formatCount(match.properties?.quartos || 0, 'quarto')} · {formatCount(match.properties?.vagas || 0, 'vaga')} · {match.properties?.area_util || 0} m²</p></div>
                   </div>
                   <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Por que combina</p><p className="mt-1 text-sm leading-relaxed text-gray-700">{match.explanation.summary}</p></div>
                   <div className="mt-3 flex justify-end"><button type="button" onClick={() => void discardClientMatch(match)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">Não serve · descartar</button></div>
