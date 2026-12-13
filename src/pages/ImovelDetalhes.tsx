@@ -1,6 +1,7 @@
 import { propertyPresentation } from '../lib/simple-client';
 import { RecordSharing } from '../components/RecordSharing';
 import { PrivateImage } from '../components/PrivateImage';
+import { PropertyVisits } from '../components/PropertyVisits';
 "use client";
 
 import React, { useState } from 'react';
@@ -31,7 +32,7 @@ import {
   ExternalLink,
   Copy
 } from 'lucide-react';
-import { cn, formatCurrency, formatDate } from '../lib/utils';
+import { cn, formatCount, formatCurrency, formatDate } from '../lib/utils';
 import { useAuth } from '../components/AuthProvider';
 import { useAppStore } from '../store';
 import { availabilityConfirmation, availabilityConfirmationDate } from '../lib/property-availability';
@@ -249,8 +250,8 @@ export default function ImovelDetalhes() {
   const hasTipologias = Object.keys(tipologias).length > 0;
 
   // Cálculos de intervalo (faixa) para tipologias dinâmicas
-  let dormsDisplay = `${property.quartos} (${property.suites} Suítes)`;
-  let vagasDisplay = `${property.vagas} Vaga(s)`;
+  let dormsDisplay = `${formatCount(Number(property.quartos) || 0, 'quarto')} (${formatCount(Number(property.suites) || 0, 'suíte')})`;
+  let vagasDisplay = formatCount(Number(property.vagas) || 0, 'vaga');
   let areaDisplay = `${property.area_util} m²`;
 
   if (hasTipologias) {
@@ -265,8 +266,8 @@ export default function ImovelDetalhes() {
       const minRooms = Math.min(...roomNumbers);
       const maxRooms = Math.max(...roomNumbers);
       dormsDisplay = minRooms === maxRooms 
-        ? `${minRooms} Quarto${minRooms > 1 ? 's' : ''}` 
-        : `${minRooms} a ${maxRooms} Quartos`;
+        ? formatCount(minRooms, 'quarto')
+        : `${minRooms} a ${maxRooms} quartos`;
     }
 
     // 2. Vagas de Garagem
@@ -275,8 +276,8 @@ export default function ImovelDetalhes() {
       const minVagas = Math.min(...vagasValues);
       const maxVagas = Math.max(...vagasValues);
       vagasDisplay = minVagas === maxVagas 
-        ? `${minVagas} Vaga${minVagas !== 1 ? 's' : ''}` 
-        : `${minVagas} a ${maxVagas} Vagas`;
+        ? formatCount(minVagas, 'vaga')
+        : `${minVagas} a ${maxVagas} vagas`;
     }
 
     // 3. Área Útil
@@ -293,6 +294,7 @@ export default function ImovelDetalhes() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in duration-700 pb-20">
       <RecordSharing kind="property" record={property} />
+      <PropertyVisits property={property} />
       {/* Top Header Navigation */}
       <div className="flex items-center justify-between">
         <button onClick={() => navigate('/imoveis')} className="flex items-center gap-2 text-gray-500 font-bold hover:text-gray-700">
@@ -623,7 +625,7 @@ export default function ImovelDetalhes() {
                     <tr key={key} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-4 font-bold text-sm text-gray-900">{key}</td>
                       <td className="py-4 text-sm text-gray-600 font-medium">{item.area_util ? `${item.area_util} m²` : 'Sob consulta'}</td>
-                      <td className="py-4 text-sm text-gray-600 font-medium flex items-center gap-1"><Car size={14} className="text-emerald-500" /> {item.vagas ? `${item.vagas} Vaga(s)` : 'Sob consulta'}</td>
+                      <td className="py-4 text-sm text-gray-600 font-medium flex items-center gap-1"><Car size={14} className="text-emerald-500" /> {item.vagas ? formatCount(Number(item.vagas), 'vaga') : 'Sob consulta'}</td>
                       <td className="py-4 text-sm font-black text-indigo-600 text-right">{item.preco ? formatCurrency(item.preco) : 'Sob consulta'}</td>
                     </tr>
                   );
@@ -650,7 +652,7 @@ export default function ImovelDetalhes() {
                 <span className="font-bold text-gray-900 flex items-center gap-1"><Sun size={14} className="text-amber-500" /> {property.sol || 'Não informado'}</span>
               </div>
               <div className="flex items-center justify-between text-sm py-1.5 border-b border-gray-50">
-                <span className="text-gray-500">Lazer</span>
+                <span className="text-gray-500">Posição</span>
                 <span className="font-bold text-gray-900">{property.lazer_localizacao || 'Não informado'}</span>
               </div>
             </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { QuickLeadLauncher } from './QuickLeadLauncher';
 import { useAppStore } from '../store';
 import { cn } from '../lib/utils';
 
@@ -34,6 +35,7 @@ export function Layout() {
         )}
       >
         <Header />
+        <QuickLeadLauncher />
         <div className="p-4 sm:p-6 flex-1 overflow-x-hidden">
           <Outlet />
         </div>

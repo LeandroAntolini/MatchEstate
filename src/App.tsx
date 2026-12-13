@@ -16,6 +16,7 @@ import ClienteDetalhes from './pages/ClienteDetalhes';
 import Imoveis from './pages/Imoveis';
 import ImovelDetalhes from './pages/ImovelDetalhes';
 import PublicPropertyShare from './pages/PublicPropertyShare';
+import PublicClientSelection from './pages/PublicClientSelection';
 import PublicLandingPage from './pages/PublicLandingPage';
 import LandingPage, { LandingPageEditor } from './pages/LandingPage';
 import Matches from './pages/Matches';
@@ -63,15 +64,16 @@ function ProtectedRoute() {
 const router = createBrowserRouter(createRoutesFromElements(<>
             <Route path="/login" element={<Login />} />
             <Route path="/integracoes/auth0/callback" element={<Integracoes />} />
-            
+
             {/* Rota Pública da Landing Page */}
 
             {/* Rota Pública do Site Personalizado */}
-            
+
             {/* Rota Pública de Imóveis */}
             <Route path="/imovel-compartilhado/:token" element={<PublicPropertyShare />} />
+            <Route path="/selecao/:token" element={<PublicClientSelection />} />
             <Route path="/lp/:slug" element={<PublicLandingPage />} />
-            
+
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Layout />}>
                 <Route index element={<MeuDia />} />
